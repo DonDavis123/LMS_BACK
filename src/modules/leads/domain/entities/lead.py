@@ -68,6 +68,9 @@ class Lead:
         country: str | None,
         postal_code: str | None,
         description: str | None,
+        whatsapp_conversation_id: str | None = None,
+        first_contacted_at: datetime | None = None,
+        name_pending: bool = False,
     ) -> "Lead":
         now = datetime.utcnow()
 
@@ -93,6 +96,9 @@ class Lead:
             country=country,
             postal_code=postal_code,
             description=description,
+            whatsapp_conversation_id=whatsapp_conversation_id,
+            first_contacted_at=first_contacted_at,
+            name_pending=name_pending,
 
             # Backend-controlled state
             is_deleted=False,

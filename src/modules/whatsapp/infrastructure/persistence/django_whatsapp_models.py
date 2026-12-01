@@ -65,6 +65,9 @@ class DjangoWhatsappConnectionModel(models.Model):
     last_sync_at = models.DateTimeField(null=True, blank=True)
     last_sync_status = models.CharField(max_length=20, blank=True, default="")
     last_sync_summary = models.JSONField(default=dict, blank=True)
+    # Sync lease: set while a sync runs; a stale value (older than the lease
+    # age) means the run died and another may start.
+    sync_started_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

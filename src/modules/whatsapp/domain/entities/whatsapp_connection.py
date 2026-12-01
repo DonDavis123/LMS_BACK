@@ -51,6 +51,7 @@ class WhatsappConnection:
     last_sync_at: datetime | None = None
     last_sync_status: str = ""
     last_sync_summary: dict = field(default_factory=dict)
+    sync_started_at: datetime | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

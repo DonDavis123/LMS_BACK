@@ -88,3 +88,12 @@ class SyncLogSerializer(serializers.Serializer):
     possible_merges = serializers.IntegerField()
     failed = serializers.IntegerField()
     error_message = serializers.CharField(allow_blank=True)
+
+
+class FirstImportPreviewSerializer(serializers.Serializer):
+    found = serializers.IntegerField()
+    would_create = serializers.IntegerField()
+    clients = serializers.IntegerField()
+    possible_merges = serializers.IntegerField()
+    invalid = serializers.IntegerField()
+    generated_at = serializers.CharField()

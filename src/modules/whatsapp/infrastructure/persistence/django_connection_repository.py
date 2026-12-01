@@ -1,6 +1,9 @@
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
+from django.db.models import F, Q
+from django.utils import timezone
 
 from src.modules.whatsapp.application.interfaces.connection_repository import (
     KeyAlreadyLinkedError,
@@ -136,6 +139,81 @@ class DjangoWhatsappConnectionRepository(WhatsappConnectionRepository):
             ]
         )
 
+    # ------------------------------------------------------- sync (Part 2)
+    # Targeted writes pinned to this company. save() never touches these
+    # columns, so a settings edit cannot overwrite a running sync.
+
+    def try_acquire_sync_lease(self, max_age_minutes: int = 10) -> bool:
+        now = timezone.now()
+        stale_before = now - timedelta(minutes=max_age_minutes)
+        rows = DjangoWhatsappConnectionModel.objects.filter(
+            Q(sync_started_at__isnull=True) | Q(sync_started_at__lt=stale_before),
+            company_id=self._company_id,
+        ).update(sync_started_at=now)
+        return rows == 1
+
+    def release_sync_lease(self) -> None:
+        DjangoWhatsappConnectionModel.objects.filter(
+            company_id=self._company_id
+        ).update(sync_started_at=None)
+
+    def allocate_lead_numbers(self, count: int) -> int:
+        if count < 0:
+            raise ValueError("count cannot be negative.")
+        model = DjangoWhatsappConnectionModel.objects.select_for_update().get(
+            company_id=self._company_id
+        )
+        first = model.next_lead_number
+        if count:
+            DjangoWhatsappConnectionModel.objects.filter(pk=model.pk).update(
+                next_lead_number=F("next_lead_number") + count
+            )
+        return first
+
+    def record_sync_result(self, status: str, summary: dict, at: datetime) -> None:
+        DjangoWhatsappConnectionModel.objects.filter(
+            company_id=self._company_id
+        ).update(last_sync_status=status, last_sync_summary=summary, last_sync_at=at)
+
+    def confirm_first_import(self, at: datetime) -> None:
+        DjangoWhatsappConnectionModel.objects.filter(
+            company_id=self._company_id
+        ).update(first_import_confirmed_at=at)
+
+    def add_sync_log(
+        self,
+        *,
+        status: str,
+        found: int,
+        created: int,
+        updated: int,
+        skipped_clients: int,
+        possible_merges: int,
+        failed: int,
+        error_message: str,
+        started_at: datetime,
+        finished_at: datetime,
+    ) -> dict:
+        connection_id = DjangoWhatsappConnectionModel.objects.values_list(
+            "id", flat=True
+        ).get(company_id=self._company_id)
+        log = DjangoWhatsappSyncLogModel.objects.create(
+            # Always the repository's own company.
+            company_id=self._company_id,
+            connection_id=connection_id,
+            status=status,
+            found=found,
+            created=created,
+            updated=updated,
+            skipped_clients=skipped_clients,
+            possible_merges=possible_merges,
+            failed=failed,
+            error_message=error_message,
+            started_at=started_at,
+            finished_at=finished_at,
+        )
+        return {name: getattr(log, name) for name in _SYNC_LOG_FIELDS}
+
     # --------------------------------------------------------------- mapping
 
     @staticmethod
@@ -172,6 +250,7 @@ class DjangoWhatsappConnectionRepository(WhatsappConnectionRepository):
             last_sync_at=model.last_sync_at,
             last_sync_status=model.last_sync_status,
             last_sync_summary=model.last_sync_summary or {},
+            sync_started_at=model.sync_started_at,
             created_at=model.created_at,
             updated_at=model.updated_at,
         )

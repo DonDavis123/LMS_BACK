@@ -96,6 +96,9 @@ class CreateLeadUseCase:
             country=data.country,
             postal_code=data.postal_code,
             description=data.description,
+            whatsapp_conversation_id=data.whatsapp_conversation_id,
+            first_contacted_at=data.first_contacted_at,
+            name_pending=data.name_pending,
         )
 
         def creation():

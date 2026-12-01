@@ -1,5 +1,8 @@
 from uuid import UUID
 
+from src.modules.companies.infrastructure.persistence.active_companies import (
+    get_active_company_ids,
+)
 from src.modules.companies.infrastructure.persistence.django_company_repository import (
     DjangoCompanyRepository,
 )
@@ -10,6 +13,9 @@ from src.modules.picklists.infrastructure.persistence.django_picklist_repository
     DjangoPicklistRepository,
 )
 from src.modules.shared.application.tenant_context import TenantContext
+from src.modules.shared.infrastructure.persistence.django_contact_point_directory import (
+    DjangoContactPointDirectory,
+)
 from src.modules.shared.infrastructure.transactions.django_transaction_manager import (
     DjangoTransactionManager,
 )
@@ -26,6 +32,16 @@ from src.modules.whatsapp.application.use_cases.operator_connection import (
     RotateKeyUseCase,
     TestConnectionUseCase,
     UpdateOperatorConnectionUseCase,
+)
+from src.modules.whatsapp.application.use_cases.sync import (
+    ConfirmFirstImportUseCase,
+    GetFirstImportPreviewUseCase,
+    IngestWhatsappChatsUseCase,
+    SyncAllConnectionsUseCase,
+    SyncConnectionUseCase,
+)
+from src.modules.whatsapp.infrastructure.persistence.django_chat_repository import (
+    DjangoWhatsappChatRepository,
 )
 from src.modules.whatsapp.infrastructure.persistence.django_connection_repository import (
     DjangoWhatsappConnectionRepository,
@@ -110,3 +126,45 @@ def get_update_company_connection_use_case(
 
 def get_list_sync_logs_use_case(ctx: TenantContext) -> ListSyncLogsUseCase:
     return ListSyncLogsUseCase(_connection_repository(ctx.company_id))
+
+
+# --------------------------------------------------------------------- sync
+# Always built for ONE company: from the TenantContext, or from the cron's
+# own list of active companies. Never from a request body.
+
+
+def get_sync_connection_use_case(company_id: UUID) -> SyncConnectionUseCase:
+    connection_repository = _connection_repository(company_id)
+    return SyncConnectionUseCase(
+        connection_repository,
+        IngestWhatsappChatsUseCase(
+            DjangoWhatsappChatRepository(company_id=company_id),
+            connection_repository,
+            DjangoContactPointDirectory(company_id=company_id),
+            DjangoTransactionManager(),
+        ),
+        HttpProviderClient(),
+        FernetApiKeyCipher,
+    )
+
+
+def get_first_import_preview_use_case(ctx: TenantContext) -> GetFirstImportPreviewUseCase:
+    return GetFirstImportPreviewUseCase(
+        _connection_repository(ctx.company_id),
+        get_sync_connection_use_case(ctx.company_id),
+    )
+
+
+def get_confirm_first_import_use_case(ctx: TenantContext) -> ConfirmFirstImportUseCase:
+    return ConfirmFirstImportUseCase(
+        _connection_repository(ctx.company_id),
+        get_sync_connection_use_case(ctx.company_id),
+    )
+
+
+def get_sync_all_connections_use_case() -> SyncAllConnectionsUseCase:
+    return SyncAllConnectionsUseCase(
+        get_active_company_ids,
+        _connection_repository,
+        get_sync_connection_use_case,
+    )

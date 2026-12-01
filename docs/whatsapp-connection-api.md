@@ -94,3 +94,59 @@ last_sync_at, last_sync_status, last_sync_summary, created_at, updated_at`
 Lead list/detail gain read-only `name_pending`; detail also has
 `whatsapp_conversation_id` and `first_contacted_at`. They cannot be set
 through the lead API.
+
+## Part 2: sync and first import
+
+Same permission as the other company endpoints: an active `SUPERADMIN` of the company. The company always comes
+from the logged-in user. A sync needs the connection to exist, be enabled by the operator, not paused, and have a
+provider URL and key (otherwise `400` with the usual "not set up" / "not enabled" message). Errors with the key
+(`503` encryption not configured, `409` key cannot be decrypted) are as for the operator endpoints.
+
+| Method | URL | Purpose |
+| --- | --- | --- |
+| POST | `/api/whatsapp/sync-now/` | Sync this company now; returns the sync log |
+| GET | `/api/whatsapp/first-import/preview/` | What the first import would do (writes nothing) |
+| POST | `/api/whatsapp/first-import/confirm/` | Run the first real import and confirm it; returns the sync log |
+
+**`POST /sync-now/`** is limited to `WHATSAPP_SYNC_NOW_RATE` (default `30/hour`, per user). Until the first import is
+confirmed it is a dry run: nothing is stored and the log status is `PREVIEW`. After the first import it imports for
+real. Statuses: `PREVIEW`, `SUCCESS`, `PARTIAL` (some rows failed), `FAILED` (provider unreachable or key rejected;
+`error_message` is a short fixed text). Response (the same shape as `sync-logs` rows):
+
+```json
+{
+  "id": "<uuid>",
+  "started_at": "2026-12-01T10:00:00Z",
+  "finished_at": "2026-12-01T10:00:04Z",
+  "status": "SUCCESS",
+  "found": 20, "created": 4, "updated": 3,
+  "skipped_clients": 2, "possible_merges": 1, "failed": 0,
+  "error_message": ""
+}
+```
+
+`found` counts every row the provider sent; rows without `conversation_id` or `phone_full`, or with an invalid number,
+count in `failed`. A second sync while one is running answers `409` `"A sync is already running."`.
+
+**`GET /first-import/preview/`** returns the last preview, or runs a dry run when there is none:
+
+```json
+{"found": 20, "would_create": 15, "clients": 3, "possible_merges": 2, "invalid": 0,
+ "generated_at": "2026-12-01T10:00:04.123456+00:00"}
+```
+
+`409` `"The first import was already confirmed."` once confirmed.
+
+**`POST /first-import/confirm/`** runs a real sync and, unless it `FAILED`, sets `first_import_confirmed_at`. After
+that the cron (`docs/whatsapp-sync-cron.md`) keeps the company in sync. A `FAILED` confirm can be retried.
+`409` when already confirmed.
+
+How chats are stored (no inbox list/approve/reject yet, that is Part 3):
+
+- Numbers are matched on their last 10 digits (like the duplicate checks). A number that belongs to a **contact or account**
+  is stored as `CLIENT` and consumes no lead number.
+- A number that belongs to a **lead** is stored as `PENDING` with `matched_record_type="lead"` (a possible merge).
+- New non-client chats get the next numbers of the connection: `temp_name = "<name_prefix> 0001"`. Numbers are never
+  reused.
+- A chat already stored only gets a **newer** `last_message` / `last_message_at`; its state, first message and any
+  lead are never touched.

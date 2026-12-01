@@ -5,6 +5,7 @@ from src.modules.whatsapp.application.interfaces.key_cipher import (
     EncryptionNotConfiguredError,
     KeyCannotBeDecryptedError,
 )
+from src.modules.whatsapp.application.use_cases._common import ConflictError
 
 
 def failure(error: Exception) -> Response:
@@ -12,7 +13,7 @@ def failure(error: Exception) -> Response:
     message = str(error)
     if isinstance(error, EncryptionNotConfiguredError):
         code = status.HTTP_503_SERVICE_UNAVAILABLE
-    elif isinstance(error, KeyCannotBeDecryptedError):
+    elif isinstance(error, (KeyCannotBeDecryptedError, ConflictError)):
         code = status.HTTP_409_CONFLICT
     elif message == "Company not found.":
         code = status.HTTP_404_NOT_FOUND

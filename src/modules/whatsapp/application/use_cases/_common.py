@@ -20,6 +20,10 @@ from src.modules.whatsapp.domain.entities.whatsapp_connection import (
     WhatsappConnection,
 )
 
+class ConflictError(ValueError):
+    """The action clashes with the current state (answered with HTTP 409)."""
+
+
 NOT_SET_UP = "WhatsApp is not set up for your company yet."
 NOT_ENABLED = "WhatsApp is not enabled for your company. Ask your platform administrator."
 

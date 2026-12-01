@@ -89,6 +89,9 @@ class UpdateLeadUseCase:
 
         def update():
             if data.name is not _UNSET:
+                if data.name != existing_lead.name:
+                    # A person chose a real name, so the placeholder is gone.
+                    existing_lead.name_pending = False
                 existing_lead.name = data.name
             if data.title is not _UNSET:
                 existing_lead.title = data.title

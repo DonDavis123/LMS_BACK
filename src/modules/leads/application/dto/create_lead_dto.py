@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 
@@ -25,3 +26,6 @@ class CreateLeadDTO:
     country: str | None
     postal_code: str | None
     description: str | None
+    whatsapp_conversation_id: str | None = None
+    first_contacted_at: datetime | None = None
+    name_pending: bool = False

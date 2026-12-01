@@ -172,6 +172,8 @@ REST_FRAMEWORK = {
         # WhatsApp connection (platform operator; POST only, per user).
         "whatsapp_connection_test": _throttle_rate("WHATSAPP_TEST_RATE", "20/hour"),
         "whatsapp_key_rotate": _throttle_rate("WHATSAPP_ROTATE_RATE", "10/hour"),
+        # WhatsApp "sync now" (company superadmin; POST only, per user).
+        "whatsapp_sync_now": _throttle_rate("WHATSAPP_SYNC_NOW_RATE", "30/hour"),
     },
     # The app runs behind a reverse proxy, so REMOTE_ADDR is the proxy, not
     # the visitor. With NUM_PROXIES = n, DRF takes the client IP from
@@ -193,6 +195,10 @@ LEAD_CAPTURE_DAILY_CAP = int(os.getenv("LEAD_CAPTURE_DAILY_CAP", "500"))
 # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 # Losing or changing it makes stored keys unreadable (they must be rotated).
 WHATSAPP_ENCRYPTION_KEY = os.getenv("WHATSAPP_ENCRYPTION_KEY", "")
+
+# Shared secret for POST /api/internal/whatsapp/sync/ (the external
+# scheduler sends it in the X-Cron-Secret header). Empty = endpoint refuses all.
+WHATSAPP_CRON_SECRET = os.getenv("WHATSAPP_CRON_SECRET", "")
 
 
 # -------------------------------------------------------------------

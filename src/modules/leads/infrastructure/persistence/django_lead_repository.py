@@ -105,6 +105,9 @@ class DjangoLeadRepository(LeadRepository):
 
                 # Additional information
                 "description": lead.description,
+                "whatsapp_conversation_id": lead.whatsapp_conversation_id,
+                "first_contacted_at": lead.first_contacted_at,
+                "name_pending": lead.name_pending,
 
                 # Backend controlled lifecycle
                 "is_deleted": lead.is_deleted,

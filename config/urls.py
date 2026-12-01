@@ -4,6 +4,9 @@ from django.urls import include, path
 from src.modules.notifications.presentation.api.views.notification_cron import (
     NotificationCronProcessView,
 )
+from src.modules.whatsapp.presentation.api.views.whatsapp_cron import (
+    WhatsappCronSyncView,
+)
 
 
 
@@ -96,6 +99,11 @@ urlpatterns = [
         "api/internal/notifications/process/",
         NotificationCronProcessView.as_view(),
         name="notification-cron-process",
+    ),
+    path(
+        "api/internal/whatsapp/sync/",
+        WhatsappCronSyncView.as_view(),
+        name="whatsapp-cron-sync",
     ),
 
     path(
