@@ -30,6 +30,7 @@ class GetLeadsUseCase:
                     ),
                     created_at=lead.created_at,
                     updated_at=lead.updated_at,
+                    name_pending=lead.name_pending,
                 )
                 for lead, owner_name in result.results
             ],

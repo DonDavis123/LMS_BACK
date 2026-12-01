@@ -42,3 +42,8 @@ class LeadDetailResponseDTO:
 
     # Lets the UI show converted leads as read-only history.
     is_converted: bool = False
+
+    # WhatsApp holding inbox (read-only).
+    whatsapp_conversation_id: str | None = None
+    first_contacted_at: datetime | None = None
+    name_pending: bool = False

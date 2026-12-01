@@ -67,6 +67,9 @@ class GetLeadDetailsView(APIView):
             created_at=lead.created_at,
             updated_at=lead.updated_at,
             is_converted=lead.is_converted,
+            whatsapp_conversation_id=lead.whatsapp_conversation_id,
+            first_contacted_at=lead.first_contacted_at,
+            name_pending=lead.name_pending,
         )
 
         serializer = LeadDetailSerializer(dto)

@@ -28,6 +28,11 @@ urlpatterns = [
     ),
 
     path(
+        "api/platform/companies/",
+        include("src.modules.whatsapp.presentation.api.platform_urls"),
+    ),
+
+    path(
         "api/platform/",
         include("src.modules.companies.presentation.api.platform_urls"),
     ),
@@ -121,6 +126,11 @@ urlpatterns = [
     path(
         "api/lead-capture/",
         include("src.modules.lead_capture.presentation.api.urls"),
+    ),
+
+    path(
+        "api/whatsapp/",
+        include("src.modules.whatsapp.presentation.api.urls"),
     ),
 
     path(

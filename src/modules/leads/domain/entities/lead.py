@@ -34,6 +34,10 @@ class Lead:
     is_converted: bool
     created_at: datetime
     updated_at: datetime
+    # WhatsApp holding inbox fields (read-only through the lead API).
+    whatsapp_conversation_id: str | None = None
+    first_contacted_at: datetime | None = None
+    name_pending: bool = False
 
     def __post_init__(self) -> None:
         self.lead_source = option_text(self.lead_source)

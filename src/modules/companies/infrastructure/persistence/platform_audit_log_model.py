@@ -17,6 +17,15 @@ class PlatformAuditLogModel(models.Model):
         )
         COMPANY_USER_BLOCKED = "COMPANY_USER_BLOCKED", "Company user blocked"
         COMPANY_USER_UNBLOCKED = "COMPANY_USER_UNBLOCKED", "Company user unblocked"
+        WHATSAPP_CONNECTION_UPDATED = (
+            "WHATSAPP_CONNECTION_UPDATED",
+            "WhatsApp connection updated",
+        )
+        WHATSAPP_CONNECTION_TESTED = (
+            "WHATSAPP_CONNECTION_TESTED",
+            "WhatsApp connection tested",
+        )
+        WHATSAPP_KEY_ROTATED = "WHATSAPP_KEY_ROTATED", "WhatsApp key rotated"
 
     id = models.UUIDField(
         primary_key=True,

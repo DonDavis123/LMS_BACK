@@ -18,3 +18,4 @@ class LeadSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
     lead_status = serializers.CharField()
+    name_pending = serializers.BooleanField(read_only=True)

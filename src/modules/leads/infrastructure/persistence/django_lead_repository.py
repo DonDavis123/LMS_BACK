@@ -56,6 +56,7 @@ class DjangoLeadRepository(LeadRepository):
         "is_converted",
         "created_at",
         "updated_at",
+        "name_pending",
     )
 
     def __init__(self, *, company_id: UUID):
@@ -687,6 +688,11 @@ class DjangoLeadRepository(LeadRepository):
             # Backend controlled timestamps
             created_at=model.created_at,
             updated_at=model.updated_at,
+
+            # WhatsApp holding inbox
+            whatsapp_conversation_id=model.whatsapp_conversation_id,
+            first_contacted_at=model.first_contacted_at,
+            name_pending=model.name_pending,
         )
 
     @staticmethod
@@ -724,6 +730,7 @@ class DjangoLeadRepository(LeadRepository):
             is_converted=model.is_converted,
             created_at=model.created_at,
             updated_at=model.updated_at,
+            name_pending=model.name_pending,
         )
 
     def get_dedupe_index(self) -> dict:

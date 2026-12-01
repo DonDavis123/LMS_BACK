@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     "src.modules.picklists.apps.PicklistsConfig",
     "src.modules.lead_capture.apps.LeadCaptureConfig",
     "src.modules.google_integration.apps.GoogleIntegrationConfig",
+    "src.modules.whatsapp.apps.WhatsappConfig",
 ]
 
 
@@ -167,6 +168,9 @@ REST_FRAMEWORK = {
         "ai_transcription_company": _throttle_rate(
             "AI_TRANSCRIPTION_COMPANY_RATE", "60/hour"
         ),
+        # WhatsApp connection (platform operator; POST only, per user).
+        "whatsapp_connection_test": _throttle_rate("WHATSAPP_TEST_RATE", "20/hour"),
+        "whatsapp_key_rotate": _throttle_rate("WHATSAPP_ROTATE_RATE", "10/hour"),
     },
     # The app runs behind a reverse proxy, so REMOTE_ADDR is the proxy, not
     # the visitor. With NUM_PROXIES = n, DRF takes the client IP from
@@ -183,6 +187,11 @@ REST_FRAMEWORK = {
 # Maximum accepted submissions per form per local day (TIME_ZONE). Once
 # reached, the public form answers 410 until the next day.
 LEAD_CAPTURE_DAILY_CAP = int(os.getenv("LEAD_CAPTURE_DAILY_CAP", "500"))
+
+# Fernet key that encrypts each company's WhatsApp provider API key at rest.
+# Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Losing or changing it makes stored keys unreadable (they must be rotated).
+WHATSAPP_ENCRYPTION_KEY = os.getenv("WHATSAPP_ENCRYPTION_KEY", "")
 
 
 # -------------------------------------------------------------------

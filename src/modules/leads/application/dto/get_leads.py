@@ -18,3 +18,5 @@ class LeadResponseDTO:
     lead_status:str
     created_at: datetime
     updated_at: datetime
+    # Read-only: True while the lead has a temporary WhatsApp name.
+    name_pending: bool = False

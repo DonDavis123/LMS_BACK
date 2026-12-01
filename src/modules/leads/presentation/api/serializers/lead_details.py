@@ -73,3 +73,14 @@ class LeadDetailSerializer(serializers.Serializer):
     updated_at = serializers.DateTimeField()
 
     is_converted = serializers.BooleanField()
+
+    # WhatsApp holding inbox (read-only).
+    whatsapp_conversation_id = serializers.CharField(
+        allow_null=True,
+        read_only=True,
+    )
+    first_contacted_at = serializers.DateTimeField(
+        allow_null=True,
+        read_only=True,
+    )
+    name_pending = serializers.BooleanField(read_only=True)

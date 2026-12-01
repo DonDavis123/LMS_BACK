@@ -1,0 +1,6 @@
+name: caply test
+values:
+  - key: base_url
+    value: ''
+  - key: api_key
+    secret: true

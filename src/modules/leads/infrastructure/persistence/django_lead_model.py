@@ -292,6 +292,25 @@ class DjangoLeadModel(models.Model):
         db_index=True,
     )
 
+    # WhatsApp holding inbox (see the whatsapp module). Set only when a lead
+    # is approved from a WhatsApp chat; never written through the lead API.
+    whatsapp_conversation_id = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+
+    first_contacted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    # True while the lead still carries a temporary generated name.
+    name_pending = models.BooleanField(
+        default=False,
+    )
+
     class Meta:
         db_table = "leads"
         indexes = [
