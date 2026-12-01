@@ -1,5 +1,7 @@
 from uuid import UUID
 
+from django.conf import settings as django_settings
+
 from src.modules.companies.infrastructure.persistence.active_companies import (
     get_active_company_ids,
 )
@@ -8,6 +10,15 @@ from src.modules.companies.infrastructure.persistence.django_company_repository 
 )
 from src.modules.companies.infrastructure.persistence.django_platform_audit_log_repository import (
     DjangoPlatformAuditLogRepository,
+)
+from src.modules.leads.infrastructure.persistence.django_lead_repository import (
+    DjangoLeadRepository,
+)
+from src.modules.leads.presentation.api.dependencies.lead_dependencies import (
+    get_create_lead_use_case,
+    get_delete_lead_use_case,
+    get_update_lead_use_case,
+    recorder,
 )
 from src.modules.picklists.infrastructure.persistence.django_picklist_repository import (
     DjangoPicklistRepository,
@@ -22,16 +33,34 @@ from src.modules.shared.infrastructure.transactions.django_transaction_manager i
 from src.modules.users.infrastructure.persistence.user_repository import (
     DjangoUserRepository,
 )
+from src.modules.whatsapp.application.services.owner_assigner import OwnerAssigner
+from src.modules.whatsapp.application.use_cases.approve_chat import ApproveChatUseCase
+from src.modules.whatsapp.application.use_cases.bulk_inbox import (
+    BulkExecuteUseCase,
+    BulkPreviewUseCase,
+    UndoBulkBatchUseCase,
+)
 from src.modules.whatsapp.application.use_cases.company_connection import (
     GetCompanyConnectionUseCase,
     ListSyncLogsUseCase,
     UpdateCompanyConnectionUseCase,
+)
+from src.modules.whatsapp.application.use_cases.inbox import (
+    GetInboxChatUseCase,
+    InboxRowBuilder,
+    InboxSummaryUseCase,
+    ListInboxUseCase,
 )
 from src.modules.whatsapp.application.use_cases.operator_connection import (
     GetOperatorConnectionUseCase,
     RotateKeyUseCase,
     TestConnectionUseCase,
     UpdateOperatorConnectionUseCase,
+)
+from src.modules.whatsapp.application.use_cases.review_chat import (
+    MergeChatUseCase,
+    RejectChatUseCase,
+    RestoreChatUseCase,
 )
 from src.modules.whatsapp.application.use_cases.sync import (
     ConfirmFirstImportUseCase,
@@ -40,11 +69,17 @@ from src.modules.whatsapp.application.use_cases.sync import (
     SyncAllConnectionsUseCase,
     SyncConnectionUseCase,
 )
+from src.modules.whatsapp.infrastructure.persistence.django_bulk_batch_repository import (
+    DjangoWhatsappBulkBatchRepository,
+)
 from src.modules.whatsapp.infrastructure.persistence.django_chat_repository import (
     DjangoWhatsappChatRepository,
 )
 from src.modules.whatsapp.infrastructure.persistence.django_connection_repository import (
     DjangoWhatsappConnectionRepository,
+)
+from src.modules.whatsapp.infrastructure.persistence.django_record_name_lookup import (
+    DjangoRecordNameLookup,
 )
 from src.modules.whatsapp.infrastructure.provider.http_provider_client import (
     HttpProviderClient,
@@ -167,4 +202,95 @@ def get_sync_all_connections_use_case() -> SyncAllConnectionsUseCase:
         get_active_company_ids,
         _connection_repository,
         get_sync_connection_use_case,
+    )
+
+
+# -------------------------------------------------------------------- inbox
+# Always built for ONE company, from the TenantContext of the reviewing
+# SUPERADMIN. The context is also the actor of the leads and timeline events.
+
+
+def _chat_repository(ctx: TenantContext) -> DjangoWhatsappChatRepository:
+    return DjangoWhatsappChatRepository(company_id=ctx.company_id)
+
+
+def _row_builder(ctx: TenantContext) -> InboxRowBuilder:
+    return InboxRowBuilder(DjangoRecordNameLookup(company_id=ctx.company_id))
+
+
+def get_list_inbox_use_case(ctx: TenantContext) -> ListInboxUseCase:
+    return ListInboxUseCase(_chat_repository(ctx), _row_builder(ctx))
+
+
+def get_inbox_summary_use_case(ctx: TenantContext) -> InboxSummaryUseCase:
+    return InboxSummaryUseCase(_chat_repository(ctx))
+
+
+def get_inbox_chat_use_case(ctx: TenantContext) -> GetInboxChatUseCase:
+    return GetInboxChatUseCase(_chat_repository(ctx), _row_builder(ctx))
+
+
+def _owner_assigner(ctx: TenantContext) -> OwnerAssigner:
+    return OwnerAssigner(DjangoUserRepository(company_id=ctx.company_id))
+
+
+def get_approve_chat_use_case(ctx: TenantContext) -> ApproveChatUseCase:
+    return ApproveChatUseCase(
+        _chat_repository(ctx),
+        _connection_repository(ctx.company_id),
+        DjangoContactPointDirectory(company_id=ctx.company_id),
+        _owner_assigner(ctx),
+        get_create_lead_use_case,
+        recorder,
+        DjangoTransactionManager(),
+    )
+
+
+def get_reject_chat_use_case(ctx: TenantContext) -> RejectChatUseCase:
+    return RejectChatUseCase(_chat_repository(ctx), DjangoTransactionManager())
+
+
+def get_restore_chat_use_case(ctx: TenantContext) -> RestoreChatUseCase:
+    return RestoreChatUseCase(_chat_repository(ctx), DjangoTransactionManager())
+
+
+def get_merge_chat_use_case(ctx: TenantContext) -> MergeChatUseCase:
+    return MergeChatUseCase(
+        _chat_repository(ctx),
+        DjangoLeadRepository(company_id=ctx.company_id),
+        get_update_lead_use_case,
+        recorder,
+        DjangoTransactionManager(),
+    )
+
+
+def _bulk_cap() -> int:
+    # Read per request, so a changed setting applies without a restart.
+    return int(django_settings.WHATSAPP_BULK_MAX_ACTION)
+
+
+def get_bulk_preview_use_case(ctx: TenantContext) -> BulkPreviewUseCase:
+    return BulkPreviewUseCase(_chat_repository(ctx), _bulk_cap())
+
+
+def get_bulk_execute_use_case(ctx: TenantContext) -> BulkExecuteUseCase:
+    return BulkExecuteUseCase(
+        DjangoWhatsappBulkBatchRepository(company_id=ctx.company_id),
+        _chat_repository(ctx),
+        _connection_repository(ctx.company_id),
+        _owner_assigner(ctx),
+        get_approve_chat_use_case(ctx),
+        get_reject_chat_use_case(ctx),
+        _bulk_cap(),
+    )
+
+
+def get_undo_bulk_use_case(ctx: TenantContext) -> UndoBulkBatchUseCase:
+    return UndoBulkBatchUseCase(
+        DjangoWhatsappBulkBatchRepository(company_id=ctx.company_id),
+        _chat_repository(ctx),
+        DjangoLeadRepository(company_id=ctx.company_id),
+        get_restore_chat_use_case(ctx),
+        get_delete_lead_use_case,
+        DjangoTransactionManager(),
     )

@@ -87,3 +87,9 @@ class WhatsappConnectionRepository(ABC):
         finished_at: datetime,
     ) -> dict:
         """Store one sync log; returns the same keys list_sync_logs returns."""
+
+    # ------------------------------------------------------------ inbox (Part 3)
+
+    @abstractmethod
+    def set_last_assigned_position(self, position: int) -> None:
+        """Move the rotation pointer with one atomic UPDATE."""

@@ -200,6 +200,9 @@ WHATSAPP_ENCRYPTION_KEY = os.getenv("WHATSAPP_ENCRYPTION_KEY", "")
 # scheduler sends it in the X-Cron-Secret header). Empty = endpoint refuses all.
 WHATSAPP_CRON_SECRET = os.getenv("WHATSAPP_CRON_SECRET", "")
 
+# Most chats one bulk approve / reject may process (the request is synchronous).
+WHATSAPP_BULK_MAX_ACTION = int(os.getenv("WHATSAPP_BULK_MAX_ACTION", "500"))
+
 
 # -------------------------------------------------------------------
 # Middleware

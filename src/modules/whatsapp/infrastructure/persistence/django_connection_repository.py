@@ -214,6 +214,11 @@ class DjangoWhatsappConnectionRepository(WhatsappConnectionRepository):
         )
         return {name: getattr(log, name) for name in _SYNC_LOG_FIELDS}
 
+    def set_last_assigned_position(self, position: int) -> None:
+        DjangoWhatsappConnectionModel.objects.filter(
+            company_id=self._company_id
+        ).update(last_assigned_position=position)
+
     # --------------------------------------------------------------- mapping
 
     @staticmethod

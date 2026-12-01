@@ -1,9 +1,19 @@
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
+from django.db.models import Count, F, Q
 from django.utils import timezone
+
+from src.modules.whatsapp.application.dto.inbox_dto import (
+    BulkCandidate,
+    BulkSelection,
+    InboxFilters,
+    InboxItem,
+    InboxPage,
+    InboxQuery,
+)
 
 from src.modules.whatsapp.application.interfaces.chat_repository import (
     ChatAlreadyExistsError,
@@ -74,6 +84,131 @@ class DjangoWhatsappChatRepository(WhatsappChatRepository):
             last_message=last_message,
             last_message_at=last_message_at,
             updated_at=timezone.now(),
+        )
+
+    # ----------------------------------------------------------- inbox (Part 3)
+
+    def get(self, chat_id: UUID) -> WhatsappChat | None:
+        model = self._queryset().filter(id=chat_id).first()
+        return self._to_domain(model) if model else None
+
+    def get_for_update(self, chat_id: UUID) -> WhatsappChat | None:
+        model = self._queryset().select_for_update().filter(id=chat_id).first()
+        return self._to_domain(model) if model else None
+
+    def get_item(self, chat_id: UUID) -> InboxItem | None:
+        model = (
+            self._queryset()
+            .select_related("lead", "reviewed_by")
+            .filter(id=chat_id)
+            .first()
+        )
+        return self._to_item(model) if model else None
+
+    def save(self, chat: WhatsappChat) -> WhatsappChat:
+        # Review fields only: the sync-owned columns are never overwritten.
+        rows = self._queryset().filter(id=chat.id).update(
+            state=chat.state.value,
+            reject_reason=chat.reject_reason,
+            reject_note=chat.reject_note,
+            matched_record_type=chat.matched_record_type,
+            matched_record_id=chat.matched_record_id,
+            lead_id=chat.lead_id,
+            reviewed_by_id=chat.reviewed_by_id,
+            reviewed_at=chat.reviewed_at,
+            batch_id=chat.batch_id,
+            updated_at=timezone.now(),
+        )
+        if rows != 1:
+            raise ValueError("Chat not found.")
+        return self.get(chat.id)
+
+    def list_inbox(self, query: InboxQuery) -> InboxPage:
+        queryset = self._apply_filters(self._queryset(), query.filters)
+        total = queryset.count()
+        start = (query.page - 1) * query.page_size
+        models = (
+            queryset.select_related("lead", "reviewed_by")
+            .order_by(F("first_message_at").desc(nulls_last=True), "id")[
+                start : start + query.page_size
+            ]
+        )
+        return InboxPage(
+            items=[self._to_item(model) for model in models],
+            page=query.page,
+            page_size=query.page_size,
+            total=total,
+        )
+
+    def counts_by_state(self) -> dict[ChatState, int]:
+        rows = self._queryset().values("state").annotate(total=Count("id"))
+        counts = {state: 0 for state in ChatState}
+        for row in rows:
+            counts[ChatState(row["state"])] = row["total"]
+        return counts
+
+    def select_for_bulk(self, selection: BulkSelection) -> list[BulkCandidate]:
+        if selection.select_all_matching:
+            # Always PENDING, whatever the filters say.
+            filters = InboxFilters(
+                state=ChatState.PENDING,
+                search=selection.filters.search,
+                date_from=selection.filters.date_from,
+                date_to=selection.filters.date_to,
+                possible_duplicate=selection.filters.possible_duplicate,
+            )
+            queryset = self._apply_filters(self._queryset(), filters)
+            if selection.excluded_ids:
+                queryset = queryset.exclude(id__in=list(selection.excluded_ids))
+        else:
+            queryset = self._queryset().filter(id__in=list(selection.ids))
+        rows = queryset.order_by(
+            F("first_message_at").asc(nulls_last=True), "id"
+        ).values_list("id", "state", "matched_record_type")
+        return [
+            BulkCandidate(id=row[0], state=ChatState(row[1]), matched_record_type=row[2])
+            for row in rows
+        ]
+
+    def list_by_batch(self, batch_id: UUID, state: ChatState) -> list[WhatsappChat]:
+        models = (
+            self._queryset()
+            .select_for_update()
+            .filter(batch_id=batch_id, state=state.value)
+            .order_by(F("first_message_at").asc(nulls_last=True), "id")
+        )
+        return [self._to_domain(model) for model in models]
+
+    @staticmethod
+    def _apply_filters(queryset, filters: InboxFilters):
+        if filters.state is not None:
+            queryset = queryset.filter(state=filters.state.value)
+        search = filters.search.strip()
+        if search:
+            queryset = queryset.filter(
+                Q(phone_e164__icontains=search)
+                | Q(temp_name__icontains=search)
+                | Q(first_message__icontains=search)
+            )
+        # Inclusive dates on first_message_at, in the current time zone.
+        if filters.date_from is not None:
+            start = timezone.make_aware(datetime.combine(filters.date_from, time.min))
+            queryset = queryset.filter(first_message_at__gte=start)
+        if filters.date_to is not None:
+            end = timezone.make_aware(
+                datetime.combine(filters.date_to + timedelta(days=1), time.min)
+            )
+            queryset = queryset.filter(first_message_at__lt=end)
+        if filters.possible_duplicate:
+            queryset = queryset.filter(matched_record_type="lead")
+        return queryset
+
+    @classmethod
+    def _to_item(cls, model: DjangoWhatsappChatModel) -> InboxItem:
+        return InboxItem(
+            chat=cls._to_domain(model),
+            lead_name=model.lead.name if model.lead_id else None,
+            reviewed_by_name=model.reviewed_by.name if model.reviewed_by_id else None,
         )
 
     @staticmethod

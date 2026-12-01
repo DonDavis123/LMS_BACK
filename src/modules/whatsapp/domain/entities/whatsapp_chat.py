@@ -12,6 +12,13 @@ class ChatState(str, Enum):
     CLIENT = "CLIENT"
 
 
+class RejectReason(str, Enum):
+    JOB_APPLICANT = "JOB_APPLICANT"
+    SPAM = "SPAM"
+    NOT_INTERESTED = "NOT_INTERESTED"
+    OTHER = "OTHER"
+
+
 @dataclass
 class WhatsappChat:
     """A provider chat waiting in the holding inbox.
