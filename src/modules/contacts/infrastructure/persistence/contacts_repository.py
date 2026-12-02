@@ -1,7 +1,8 @@
+import re
 from datetime import date
 from uuid import UUID
 
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import CharField, F, Func, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
@@ -258,11 +259,6 @@ class DjangoContactRepository(ContactRepository):
             "name": "name",
             "email": "email",
             "secondary_email": "secondary_email",
-            "phone": "phone",
-            "other_phone": "other_phone",
-            "mobile": "mobile",
-            "home_phone": "home_phone",
-            "assistant_phone": "assistant_phone",
             "title": "title",
             "department": "department",
             "lead_source": "lead_source",
@@ -277,6 +273,15 @@ class DjangoContactRepository(ContactRepository):
             "description": "description",
             "account_name": "account__account_name",
             "contact_owner_name": "contact_owner__name",
+        }
+        # Phone numbers are compared by their digits, so "98765 43210",
+        # "(98765) 43-210" and "9876543210" all match the same contact.
+        phone_fields = {
+            "phone": "phone",
+            "other_phone": "other_phone",
+            "mobile": "mobile",
+            "home_phone": "home_phone",
+            "assistant_phone": "assistant_phone",
         }
         date_fields = {
             "date_of_birth": "date_of_birth",
@@ -305,6 +310,10 @@ class DjangoContactRepository(ContactRepository):
             if field in text_fields:
                 queryset = DjangoContactRepository._apply_text_filter(
                     queryset, text_fields[field], operator, value, field
+                )
+            elif field in phone_fields:
+                queryset = DjangoContactRepository._apply_phone_filter(
+                    queryset, phone_fields[field], operator, value, field
                 )
             elif field in date_fields:
                 queryset = DjangoContactRepository._apply_date_filter(
@@ -350,6 +359,45 @@ class DjangoContactRepository(ContactRepository):
             lookup = "icontains" if operator == "not_contains" else "iexact"
             return queryset.exclude(**{f"{db_field}__{lookup}": value})
         raise ValueError(f"Operator '{operator}' is not supported for text field '{field}'.")
+
+    @staticmethod
+    def _apply_phone_filter(queryset, db_field, operator, value, field):
+        """Text filter on a phone column that ignores spaces, dashes, dots,
+        brackets and a leading "+" on both sides. A value with no digits at
+        all falls back to the plain text filter."""
+        value = DjangoContactRepository._require_string(value, field)
+        digits = re.sub(r"\D", "", value)
+        if not digits:
+            return DjangoContactRepository._apply_text_filter(
+                queryset, db_field, operator, value, field
+            )
+        lookups = {
+            "contains": ("contains", False),
+            "equals": ("exact", False),
+            "starts_with": ("startswith", False),
+            "ends_with": ("endswith", False),
+            "not_contains": ("contains", True),
+            "not_equals": ("exact", True),
+        }
+        if operator not in lookups:
+            raise ValueError(f"Operator '{operator}' is not supported for text field '{field}'.")
+        lookup, negated = lookups[operator]
+        # One alias per condition, so two phone filters never collide.
+        alias = f"{db_field}_digits_{len(queryset.query.annotations)}"
+        queryset = queryset.alias(
+            **{
+                alias: Func(
+                    F(db_field),
+                    Value(r"\D"),
+                    Value(""),
+                    Value("g"),
+                    function="REGEXP_REPLACE",
+                    output_field=CharField(),
+                )
+            }
+        )
+        condition = {f"{alias}__{lookup}": digits}
+        return queryset.exclude(**condition) if negated else queryset.filter(**condition)
 
     @staticmethod
     def _parse_date(value, field):
