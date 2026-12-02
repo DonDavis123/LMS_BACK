@@ -130,7 +130,6 @@ class UpdateOperatorConnectionUseCase(_OperatorUseCase):
                     for name, value in (
                         ("provider_base_url", connection.provider_base_url),
                         ("api_key", connection.has_key),
-                        ("whatsapp_number", connection.whatsapp_number),
                     )
                     if not value
                 ]

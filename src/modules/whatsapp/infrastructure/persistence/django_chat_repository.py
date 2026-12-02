@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -26,6 +26,18 @@ from src.modules.whatsapp.domain.entities.whatsapp_chat import (
 from src.modules.whatsapp.infrastructure.persistence.django_whatsapp_models import (
     DjangoWhatsappChatModel,
 )
+
+
+def _within_dates(queryset, date_from: date | None, date_to: date | None):
+    """Inclusive calendar days on first_message_at, in the current time zone.
+    An empty end leaves the range open on that side."""
+    if date_from is not None:
+        start = timezone.make_aware(datetime.combine(date_from, time.min))
+        queryset = queryset.filter(first_message_at__gte=start)
+    if date_to is not None:
+        end = timezone.make_aware(datetime.combine(date_to + timedelta(days=1), time.min))
+        queryset = queryset.filter(first_message_at__lt=end)
+    return queryset
 
 
 class DjangoWhatsappChatRepository(WhatsappChatRepository):
@@ -140,8 +152,11 @@ class DjangoWhatsappChatRepository(WhatsappChatRepository):
             total=total,
         )
 
-    def counts_by_state(self) -> dict[ChatState, int]:
-        rows = self._queryset().values("state").annotate(total=Count("id"))
+    def counts_by_state(
+        self, date_from: date | None = None, date_to: date | None = None
+    ) -> dict[ChatState, int]:
+        queryset = _within_dates(self._queryset(), date_from, date_to)
+        rows = queryset.values("state").annotate(total=Count("id"))
         counts = {state: 0 for state in ChatState}
         for row in rows:
             counts[ChatState(row["state"])] = row["total"]
@@ -190,15 +205,7 @@ class DjangoWhatsappChatRepository(WhatsappChatRepository):
                 | Q(temp_name__icontains=search)
                 | Q(first_message__icontains=search)
             )
-        # Inclusive dates on first_message_at, in the current time zone.
-        if filters.date_from is not None:
-            start = timezone.make_aware(datetime.combine(filters.date_from, time.min))
-            queryset = queryset.filter(first_message_at__gte=start)
-        if filters.date_to is not None:
-            end = timezone.make_aware(
-                datetime.combine(filters.date_to + timedelta(days=1), time.min)
-            )
-            queryset = queryset.filter(first_message_at__lt=end)
+        queryset = _within_dates(queryset, filters.date_from, filters.date_to)
         if filters.possible_duplicate:
             queryset = queryset.filter(matched_record_type="lead")
         return queryset

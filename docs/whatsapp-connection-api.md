@@ -36,7 +36,7 @@ All errors: `{"detail": "..."}`. 404 unknown company, 400 validation, 503 if
 - `api_key`: only accepted while no key is set. To replace it use `rotate-key`
   (`{"api_key": "…"}`). A key already linked to another company is refused with
   `"This API key is already linked to another company."`.
-- `is_enabled: true` needs URL, key and number. Enabling makes sure the
+- `is_enabled: true` needs URL and key. The WhatsApp number is optional (a display label only). Enabling makes sure the
   company's **Lead Source** picklist contains the connection's `lead_source`
   (default `WhatsApp`); existing options are never changed.
 

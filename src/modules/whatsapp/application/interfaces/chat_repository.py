@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from src.modules.whatsapp.application.dto.inbox_dto import (
@@ -66,8 +66,11 @@ class WhatsappChatRepository(ABC):
         ...
 
     @abstractmethod
-    def counts_by_state(self) -> dict[ChatState, int]:
-        """Every state (0 when empty), from ONE grouped query."""
+    def counts_by_state(
+        self, date_from: date | None = None, date_to: date | None = None
+    ) -> dict[ChatState, int]:
+        """Every state (0 when empty), from ONE grouped query. The optional
+        inclusive dates narrow it to chats whose first message is in range."""
 
     @abstractmethod
     def select_for_bulk(self, selection: BulkSelection) -> list[BulkCandidate]:

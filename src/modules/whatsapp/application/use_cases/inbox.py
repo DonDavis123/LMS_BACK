@@ -93,7 +93,14 @@ class ListInboxUseCase:
                 "total": page.total,
                 "total_pages": page.total_pages,
             },
-            "counts": counts_to_dict(self.chat_repository.counts_by_state()),
+            # Tab counts follow the date range so they match the list; the
+            # sidebar badge (InboxSummaryUseCase) stays unfiltered.
+            "counts": counts_to_dict(
+                self.chat_repository.counts_by_state(
+                    date_from=query.filters.date_from,
+                    date_to=query.filters.date_to,
+                )
+            ),
         }
 
 
