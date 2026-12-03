@@ -36,16 +36,22 @@ class DeleteCallUseCase:
             call.soft_delete()
             self.call_repository.save(call)
 
+            # Planned / missed calls have no outcome or talk time.
+            if call.outcome is not None:
+                message = (
+                    f"Call deleted ({call.outcome.value}, "
+                    f"{call.duration_label()})."
+                )
+            else:
+                message = f"Call deleted ({call.status.value})."
+
             self.timeline_recorder.record(
                 event_type="CALL_DELETED",
                 actor_id=current_user_id or call.owner_id,
-                message=(
-                    f"Call deleted ({call.outcome.value}, "
-                    f"{call.duration_label()})."
-                ),
+                message=message,
                 metadata={
                     "call_id": str(call.id),
-                    "outcome": call.outcome.value,
+                    "outcome": call.outcome.value if call.outcome else None,
                     "duration_seconds": call.duration_seconds,
                 },
                 targets=targets,
