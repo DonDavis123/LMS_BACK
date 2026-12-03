@@ -40,6 +40,13 @@ class NotificationSerializer(serializers.Serializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
 
+        # NotificationType is a ``(str, Enum)``. On Python 3.11+ ``str()`` of a
+        # member is "NotificationType.REMINDER", which is what CharField would
+        # send. Clients need the plain value ("REMINDER").
+        data["notification_type"] = getattr(
+            instance.notification_type, "value", instance.notification_type
+        )
+
         if instance.notification_type in _DAY_LEVEL_TYPES:
             display_at = _datetime_field.to_representation(instance.created_at)
             data["scheduled_for"] = display_at

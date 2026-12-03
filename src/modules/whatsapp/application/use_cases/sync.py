@@ -61,6 +61,10 @@ ALREADY_CONFIRMED = "The first import was already confirmed."
 
 Clock = Callable[[], datetime]
 
+# Told how many new leads a real sync just put in the inbox. It must never be
+# able to fail a sync, so the use case calls it defensively.
+NewLeadsNotifier = Callable[[int], None]
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -283,12 +287,14 @@ class SyncConnectionUseCase:
         provider_client: WhatsappProviderClient,
         cipher_factory: Callable[[], ApiKeyCipher],
         clock: Clock = _utc_now,
+        new_leads_notifier: NewLeadsNotifier | None = None,
     ):
         self.connection_repository = connection_repository
         self.ingest = ingest
         self.provider_client = provider_client
         self.cipher_factory = cipher_factory
         self.clock = clock
+        self.new_leads_notifier = new_leads_notifier
 
     def execute(self, mode: str = MODE_AUTO) -> dict:
         if mode not in (MODE_AUTO, MODE_FORCE_REAL):
@@ -384,7 +390,25 @@ class SyncConnectionUseCase:
             finished_at=finished_at,
         )
         self.connection_repository.record_sync_result(status, summary, finished_at)
+
+        # Chats stored before a later page failed are real, so a FAILED run
+        # that still created some counts. A dry run stores nothing.
+        if not dry_run and totals.created > 0:
+            self._notify_new_leads(totals.created, connection)
         return log
+
+    def _notify_new_leads(self, created: int, connection: WhatsappConnection) -> None:
+        if self.new_leads_notifier is None:
+            return
+        try:
+            self.new_leads_notifier(created)
+        except Exception:
+            # The sync and its log are already saved. Never the key: only the
+            # connection id is logged.
+            logger.exception(
+                "WhatsApp new-leads notification failed for connection_id=%s",
+                connection.id,
+            )
 
 
 class GetFirstImportPreviewUseCase:

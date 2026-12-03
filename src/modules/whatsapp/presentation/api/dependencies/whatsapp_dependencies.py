@@ -34,6 +34,9 @@ from src.modules.users.infrastructure.persistence.user_repository import (
     DjangoUserRepository,
 )
 from src.modules.whatsapp.application.services.owner_assigner import OwnerAssigner
+from src.modules.whatsapp.infrastructure.notifications.new_leads_notifier import (
+    SuperadminNewLeadsNotifier,
+)
 from src.modules.whatsapp.application.use_cases.approve_chat import ApproveChatUseCase
 from src.modules.whatsapp.application.use_cases.bulk_inbox import (
     BulkExecuteUseCase,
@@ -180,6 +183,7 @@ def get_sync_connection_use_case(company_id: UUID) -> SyncConnectionUseCase:
         ),
         HttpProviderClient(),
         FernetApiKeyCipher,
+        new_leads_notifier=SuperadminNewLeadsNotifier(company_id),
     )
 
 
