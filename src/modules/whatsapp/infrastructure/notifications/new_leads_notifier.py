@@ -1,6 +1,6 @@
-"""Tells a company's superadmins that a WhatsApp sync found new leads.
+"""Tells a company's admins and superadmins that a WhatsApp sync found new leads.
 
-The WhatsApp inbox is for company superadmins only, so they are the ones told.
+The WhatsApp inbox is for company admins and superadmins, so they are the ones told.
 The notification goes through the normal notifications module, so it shows in
 the bell with the unread badge, and the browser plays the notification sound
 the next time it polls (see NotificationBell in the frontend).
@@ -32,7 +32,6 @@ from src.modules.shared.infrastructure.transactions.django_transaction_manager i
 from src.modules.tasks.infrastructure.persistence.django_task_repository import (
     DjangoTaskRepository,
 )
-from src.modules.users.domain.entities.role import UserRole
 from src.modules.users.infrastructure.persistence.user_repository import (
     DjangoUserRepository,
 )
@@ -70,12 +69,9 @@ class SuperadminNewLeadsNotifier:
             DjangoTransactionManager(),
         )
 
-        # Active ADMIN/SUPERADMINs of this company, narrowed to superadmins.
-        recipients = [
-            user
-            for user in user_repository.get_lead_owners()
-            if user.role == UserRole.SUPERADMIN
-        ]
+        # Active ADMIN/SUPERADMINs of this company: the roles that can open
+        # the WhatsApp inbox.
+        recipients = user_repository.get_lead_owners()
 
         message = build_message(created)
         for user in recipients:

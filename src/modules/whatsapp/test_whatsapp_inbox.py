@@ -86,6 +86,7 @@ class WhatsappInboxTests(APITestCase):
         self.super_a = make_user(self.company_a, User.Role.SUPERADMIN, "in-super-a@example.com")
         self.admin_a = make_user(self.company_a, User.Role.ADMIN, "in-admin-a@example.com")
         self.admin_a2 = make_user(self.company_a, User.Role.ADMIN, "in-admin-a2@example.com")
+        self.sales_a = make_user(self.company_a, User.Role.SALES_EXECUTIVE, "in-sales-a@example.com")
         self.super_b = make_user(self.company_b, User.Role.SUPERADMIN, "in-super-b@example.com")
         self.super_c = make_user(self.company_c, User.Role.SUPERADMIN, "in-super-c@example.com")
 
@@ -107,17 +108,21 @@ class WhatsappInboxTests(APITestCase):
 
     # 1. who may use it --------------------------------------------------
 
-    def test_only_a_superadmin_of_an_enabled_company_gets_in(self):
+    def test_only_an_admin_or_superadmin_of_an_enabled_company_gets_in(self):
         chat = self.chat()
-        admin = authenticated_client(self.admin_a)
-        self.assertEqual(admin.get(INBOX).status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(admin.get(f"{INBOX}summary/").status_code, 403)
-        self.assertEqual(admin.post(f"{INBOX}{chat.id}/restore/").status_code, 403)
+        sales = authenticated_client(self.sales_a)
+        self.assertEqual(sales.get(INBOX).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(sales.get(f"{INBOX}summary/").status_code, 403)
+        self.assertEqual(sales.post(f"{INBOX}{chat.id}/restore/").status_code, 403)
         self.assertEqual(
-            admin.post(f"{INBOX}bulk/preview/", {"action": "reject", "ids": [str(chat.id)]},
+            sales.post(f"{INBOX}bulk/preview/", {"action": "reject", "ids": [str(chat.id)]},
                        format="json").status_code,
             403,
         )
+
+        admin = authenticated_client(self.admin_a)
+        self.assertEqual(admin.get(INBOX).status_code, status.HTTP_200_OK)
+        self.assertEqual(admin.get(f"{INBOX}summary/").status_code, 200)
 
         response = self.sa.get(INBOX)
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)

@@ -64,14 +64,14 @@ class WhatsappConnectionTests(APITestCase):
     def test_only_the_right_role_reaches_each_endpoint(self):
         self.setup_connection(self.company_a)
 
-        for user in (self.admin_a, self.sales_a):
-            client = authenticated_client(user)
-            self.assertEqual(client.get(COMPANY_URL).status_code, status.HTTP_403_FORBIDDEN)
-            self.assertEqual(client.put(COMPANY_URL, {}, format="json").status_code, 403)
-            self.assertEqual(client.get("/api/whatsapp/sync-logs/").status_code, 403)
+        client = authenticated_client(self.sales_a)
+        self.assertEqual(client.get(COMPANY_URL).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(client.put(COMPANY_URL, {}, format="json").status_code, 403)
+        self.assertEqual(client.get("/api/whatsapp/sync-logs/").status_code, 403)
 
-        self.assertEqual(self.sa.get(COMPANY_URL).status_code, status.HTTP_200_OK)
-        self.assertEqual(self.sa.get("/api/whatsapp/sync-logs/").status_code, 200)
+        for client in (self.sa, authenticated_client(self.admin_a)):
+            self.assertEqual(client.get(COMPANY_URL).status_code, status.HTTP_200_OK)
+            self.assertEqual(client.get("/api/whatsapp/sync-logs/").status_code, 200)
 
         # Company superadmins cannot use operator endpoints; the platform
         # admin has no company, so it cannot use the company ones.

@@ -84,14 +84,14 @@ class WhatsappNewLeadsNotificationTests(APITestCase):
 
     # tests ---------------------------------------------------------------
 
-    def test_new_leads_notify_each_active_superadmin_of_that_company_only(self):
+    def test_new_leads_notify_each_active_admin_and_superadmin_of_that_company_only(self):
         FakeProvider.pages_by_key[KEY_A] = [[chat("c1"), chat("c2", phone="917000033333")]]
 
         log = self.confirmed_sync().execute("auto")
 
         self.assertEqual((log["status"], log["created"]), ("SUCCESS", 2))
         recipients = set(self.notifications().values_list("user__email", flat=True))
-        self.assertEqual(recipients, {"n-super1@example.com", "n-super2@example.com"})
+        self.assertEqual(recipients, {"n-super1@example.com", "n-super2@example.com", "n-admin@example.com"})
 
         note = self.notifications(user=self.super_one).get()
         self.assertEqual(note.title, "New WhatsApp leads")
