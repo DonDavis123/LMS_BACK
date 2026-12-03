@@ -14,8 +14,15 @@ from src.modules.shared.application.services.contact_field_rules import (
 )
 
 
-def _describe_match(match: ContactPointMatch) -> str:
+def _describe_match(match: ContactPointMatch, hide_record_name: bool = False) -> str:
     label = "email address" if match.kind == KIND_EMAIL else "phone number"
+    if hide_record_name:
+        # A restricted user (Relationship Manager) may not see records they
+        # do not own, so the message must not reveal whose record it is.
+        return (
+            f'This {label} ({match.value}) is already used by another '
+            f"{match.record_type}."
+        )
     return (
         f'This {label} ({match.value}) is already used by the '
         f'{match.record_type} "{match.record_name}".'
@@ -31,11 +38,17 @@ class DuplicateContactPointError(ValueError):
     joins them so callers that only read ``detail`` still get everything.
     """
 
-    def __init__(self, matches: Iterable[ContactPointMatch]):
+    def __init__(
+        self,
+        matches: Iterable[ContactPointMatch],
+        hide_record_names: bool = False,
+    ):
         if isinstance(matches, ContactPointMatch):
             matches = [matches]
         self.matches = _first_match_per_value(matches)
-        self.messages = [_describe_match(m) for m in self.matches]
+        self.messages = [
+            _describe_match(m, hide_record_names) for m in self.matches
+        ]
         super().__init__(" ".join(self.messages))
         self.match = self.matches[0]
 
@@ -56,8 +69,15 @@ class DuplicateGuard:
     """One rule for leads, contacts and accounts: an email or phone number
     may only belong to one record across all three."""
 
-    def __init__(self, directory: ContactPointDirectory):
+    def __init__(
+        self,
+        directory: ContactPointDirectory,
+        hide_record_names: bool = False,
+    ):
         self.directory = directory
+        # True for restricted users: conflicts are still reported, but the
+        # name of the other record is left out of the message.
+        self.hide_record_names = hide_record_names
 
     def find(
         self,
@@ -96,7 +116,9 @@ class DuplicateGuard:
     def ensure_unique(self, **kwargs) -> None:
         matches = self.find(**kwargs)
         if matches:
-            raise DuplicateContactPointError(matches)
+            raise DuplicateContactPointError(
+                matches, hide_record_names=self.hide_record_names
+            )
 
 
 def _unique(values, normalize, skip):
