@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 
 from src.modules.shared.presentation.error_body import error_body
 from src.modules.shared.presentation.permissions import IsCompanyUser
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 from src.modules.accounts.application.dto.account_document import (
     NewAccountDocumentDTO,
@@ -20,7 +21,7 @@ from ..serializers.create_account import CreateAccountSerializer
 
 
 class CreateAccountView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def post(self, request):
         serializer = CreateAccountSerializer(

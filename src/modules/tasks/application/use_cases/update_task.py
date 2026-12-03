@@ -4,7 +4,8 @@ from src.modules.leads.application.interfaces.lead_repository import LeadReposit
 from src.modules.tasks.application.dto.update_task import UpdateTaskDTO
 from src.modules.tasks.application.interfaces.task_repository import TaskRepository
 from src.modules.users.application.interfaces.user_repository import UserRepository
-from src.modules.users.domain.entities.role import UserRole
+from src.modules.users.domain.entities.role import is_owner_role
+from src.modules.shared.application.services.restricted_actor import is_restricted_actor
 from src.modules.timeline.application.interfaces.timeline_recorder import TimelineRecorder
 from src.modules.timeline.application.services.change_tracker import (
     build_field_changes,
@@ -67,6 +68,17 @@ class UpdateTaskUseCase:
         fields = data.fields
 
         def update():
+            # A Relationship Manager cannot reassign a task: neither its owner
+            # nor its assignee may change.
+            if is_restricted_actor(self.user_repository, current_user_id):
+                if "owner_id" in fields and fields["owner_id"] != task.owner_id:
+                    raise ValueError("You are not allowed to reassign tasks.")
+                if (
+                    "assigned_to_id" in fields
+                    and fields["assigned_to_id"] != task.assigned_to_id
+                ):
+                    raise ValueError("You are not allowed to reassign tasks.")
+
             # Validate task owner before applying the update.
             if "owner_id" in fields:
                 owner_id = fields["owner_id"]
@@ -82,12 +94,9 @@ class UpdateTaskUseCase:
                 if not owner.is_active:
                     raise ValueError("Task owner is inactive.")
 
-                if owner.role not in {
-                    UserRole.ADMIN,
-                    UserRole.SUPERADMIN,
-                }:
+                if not is_owner_role(owner.role):
                     raise ValueError(
-                        "Task owner must be an ADMIN or SUPERADMIN."
+                        "Task owner must be an ADMIN, SUPERADMIN or RELATIONSHIP_MANAGER."
                     )
 
             # Validate the assignee (optional; null clears the assignment).

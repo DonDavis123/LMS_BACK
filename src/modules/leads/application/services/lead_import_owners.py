@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field as dataclass_field
 from uuid import UUID
 
-from src.modules.users.domain.entities.role import UserRole
+from src.modules.users.domain.entities.role import OWNER_ROLES
 
 from .lead_import_validation import (
     CODE_OWNER_AMBIGUOUS,
@@ -55,7 +55,7 @@ MIN_ROTATION_OWNERS = 2
 MAX_VALUE_MAPPINGS = 500
 MAX_SHOWN_VALUE = 60
 
-_ELIGIBLE_ROLES = {UserRole.ADMIN.value, UserRole.SUPERADMIN.value}
+_ELIGIBLE_ROLES = {role.value for role in OWNER_ROLES}
 
 DEFAULT_OWNER_COLUMN = "Owner (email or full name)"
 OWNER_FIELD = "owner"

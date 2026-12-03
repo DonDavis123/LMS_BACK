@@ -31,6 +31,10 @@ from src.modules.calls.domain.enums.call_status import CallStatus
 from src.modules.calls.domain.enums.call_type import CallType
 from src.modules.shared.application.dto.list_query import FilterCondition, ListQuery, PaginatedResult
 from src.modules.shared.infrastructure.caching import count_cache
+from src.modules.shared.infrastructure.persistence.record_visibility import (
+    call_visibility,
+    scope_cache_parts,
+)
 from src.modules.shared.infrastructure.persistence.list_projection import (
     list_columns,
 )
@@ -44,13 +48,24 @@ from .models import DjangoCallModel
 
 class DjangoCallRepository(CallRepository):
 
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): only the calls that
+        # belong to them or to their leads / contacts.
+        self._visible_to_user_id = visible_to_user_id
+
+    def _scope_cache_parts(self) -> dict:
+        return scope_cache_parts(self._visible_to_user_id)
 
     def _base_queryset(self):
-        return DjangoCallModel.objects.filter(company_id=self._company_id)
+        queryset = DjangoCallModel.objects.filter(company_id=self._company_id)
+        if self._visible_to_user_id is not None:
+            queryset = queryset.filter(
+                call_visibility(self._company_id, self._visible_to_user_id)
+            )
+        return queryset
 
     # The call list returns the whole call row but only the *name* of each
     # related record, so the joins read just those columns.
@@ -147,6 +162,7 @@ class DjangoCallRepository(CallRepository):
             count_cache.build_filter_parts(
                 query.search,
                 query.filters,
+                **self._scope_cache_parts(),
                 variant="rows",
                 is_deleted=False,
             ),
@@ -231,6 +247,7 @@ class DjangoCallRepository(CallRepository):
             count_cache.build_filter_parts(
                 query.search,
                 query.filters,
+                **self._scope_cache_parts(),
                 variant="records",
                 is_deleted=False,
             ),

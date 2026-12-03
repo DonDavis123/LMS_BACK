@@ -12,7 +12,8 @@ from src.modules.leads.application.interfaces.lead_repository import LeadReposit
 from src.modules.shared.application.interfaces.transaction_manager import TransactionManager
 from src.modules.timeline.application.interfaces.timeline_recorder import TimelineRecorder
 from src.modules.users.application.interfaces.user_repository import UserRepository
-from src.modules.users.domain.entities.role import UserRole
+from src.modules.users.domain.entities.role import is_owner_role
+from src.modules.shared.application.services.restricted_actor import is_restricted_actor
 
 
 class CreateCallUseCase:
@@ -53,13 +54,16 @@ class CreateCallUseCase:
         if not owner.is_active:
             raise ValueError("Call owner is inactive.")
 
-        if owner.role not in {
-            UserRole.ADMIN,
-            UserRole.SUPERADMIN,
-        }:
+        if not is_owner_role(owner.role):
             raise ValueError(
-                "Call owner must be an ADMIN or SUPERADMIN."
+                "Call owner must be an ADMIN, SUPERADMIN or RELATIONSHIP_MANAGER."
             )
+
+        # A Relationship Manager can only log calls as themselves.
+        if owner_id != data.created_by_id and is_restricted_actor(
+            self.user_repository, data.created_by_id
+        ):
+            raise ValueError("You can only log calls that you own.")
 
         creator = self.user_repository.get_by_id(data.created_by_id)
 

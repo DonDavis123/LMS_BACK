@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.modules.shared.presentation.permissions import IsCompanyUser
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 
 from src.modules.accounts.application.dto.delete_account import (
@@ -17,7 +18,7 @@ from src.modules.accounts.presentation.api.dependencies.account_dependencies imp
 
 
 class DeleteAccountView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def delete(
         self,

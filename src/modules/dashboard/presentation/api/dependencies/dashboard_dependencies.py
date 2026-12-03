@@ -43,7 +43,7 @@ def get_daily_briefing_generator() -> GeminiDailyBriefingGenerator:
 
 def get_daily_briefing_use_case(ctx: TenantContext) -> GenerateDailyBriefingUseCase:
     return GenerateDailyBriefingUseCase(
-        DjangoTaskRepository(company_id=ctx.company_id),
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         get_daily_briefing_generator(),
     )

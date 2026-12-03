@@ -6,6 +6,7 @@ class UserRole(str, Enum):
     ADMIN = "ADMIN"
     SALES_MANAGER = "SALES_MANAGER"
     SALES_EXECUTIVE = "SALES_EXECUTIVE"
+    RELATIONSHIP_MANAGER = "RELATIONSHIP_MANAGER"
     PLATFORM_SUPERADMIN = "PLATFORM_SUPERADMIN"
 
 
@@ -13,4 +14,37 @@ class UserRole(str, Enum):
 MANAGEABLE_ROLES = (
     UserRole.SUPERADMIN,
     UserRole.ADMIN,
+    UserRole.RELATIONSHIP_MANAGER,
 )
+
+# Roles that can own leads, contacts, tasks, calls and meetings (be the
+# "owner" / "host" of a record).
+OWNER_ROLES = (
+    UserRole.SUPERADMIN,
+    UserRole.ADMIN,
+    UserRole.RELATIONSHIP_MANAGER,
+)
+
+# Roles that only see their own slice of the data: the leads and contacts
+# they own, and the tasks, meetings and calls that belong to them or to those
+# leads / contacts. Everything else in the CRM (companies, deals, dashboard,
+# exports, imports, administration, the team calendar) is closed to them.
+RESTRICTED_ROLES = (
+    UserRole.RELATIONSHIP_MANAGER,
+)
+
+
+def _role_value(role) -> str | None:
+    if role is None:
+        return None
+    return str(getattr(role, "value", role))
+
+
+def is_owner_role(role) -> bool:
+    """True when ``role`` (enum or plain string) may own records."""
+    return _role_value(role) in {item.value for item in OWNER_ROLES}
+
+
+def is_restricted_role(role) -> bool:
+    """True when ``role`` (enum or plain string) only sees its own records."""
+    return _role_value(role) in {item.value for item in RESTRICTED_ROLES}

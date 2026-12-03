@@ -105,6 +105,7 @@ class DjangoUserRepository(UserRepository):
             role__in=[
                 DjangoUser.Role.SUPERADMIN,
                 DjangoUser.Role.ADMIN,
+                DjangoUser.Role.RELATIONSHIP_MANAGER,
             ],
             is_active=True,
             deleted_at__isnull=True,

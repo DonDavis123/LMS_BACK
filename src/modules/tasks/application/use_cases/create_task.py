@@ -12,7 +12,8 @@ from src.modules.contacts.application.interfaces.contact_repository import (
 )
 from src.modules.leads.application.interfaces.lead_repository import LeadRepository
 from src.modules.users.application.interfaces.user_repository import UserRepository
-from src.modules.users.domain.entities.role import UserRole
+from src.modules.users.domain.entities.role import is_owner_role
+from src.modules.shared.application.services.restricted_actor import is_restricted_actor
 from src.modules.timeline.application.interfaces.timeline_recorder import TimelineRecorder
 from src.modules.shared.application.interfaces.transaction_manager import TransactionManager
 
@@ -60,13 +61,18 @@ class CreateTaskUseCase:
         if not owner.is_active:
             raise ValueError("Task owner is inactive.")
 
-        if owner.role not in {
-            UserRole.ADMIN,
-            UserRole.SUPERADMIN,
-        }:
+        if not is_owner_role(owner.role):
             raise ValueError(
-                "Task owner must be an ADMIN or SUPERADMIN."
+                "Task owner must be an ADMIN, SUPERADMIN or RELATIONSHIP_MANAGER."
             )
+
+        # A Relationship Manager creates tasks for themselves only: they own
+        # them and cannot hand them to anyone else.
+        if is_restricted_actor(self.user_repository, data.created_by_id):
+            if data.owner_id != data.created_by_id:
+                raise ValueError("You can only create tasks that you own.")
+            if data.assigned_to_id is not None:
+                raise ValueError("You are not allowed to assign tasks.")
 
         if data.assigned_to_id is not None:
             assignee = self.user_repository.get_by_id(data.assigned_to_id)

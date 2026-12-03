@@ -46,7 +46,7 @@ def reminder_sync_service(ctx: TenantContext):
 
 def conference_service(ctx: TenantContext) -> MeetingConferenceService:
     return MeetingConferenceService(
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
         GoogleMeetProvider(get_google_access_token_service(ctx.company_id)),
     )
@@ -73,10 +73,10 @@ def _build_notification_service(company_id) -> MeetingNotificationService:
 
 def get_create_meeting_use_case(ctx: TenantContext) -> CreateMeetingUseCase:
     return CreateMeetingUseCase(
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
-        DjangoLeadRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         recorder(ctx),
         transaction_manager(),
         reminder_sync_service(ctx),
@@ -86,19 +86,19 @@ def get_create_meeting_use_case(ctx: TenantContext) -> CreateMeetingUseCase:
 
 
 def get_meetings_use_case(ctx: TenantContext) -> GetMeetingsUseCase:
-    return GetMeetingsUseCase(DjangoMeetingRepository(company_id=ctx.company_id))
+    return GetMeetingsUseCase(DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_meeting_use_case(ctx: TenantContext) -> GetMeetingUseCase:
-    return GetMeetingUseCase(DjangoMeetingRepository(company_id=ctx.company_id))
+    return GetMeetingUseCase(DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_update_meeting_use_case(ctx: TenantContext) -> UpdateMeetingUseCase:
     return UpdateMeetingUseCase(
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
-        DjangoLeadRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         recorder(ctx),
         transaction_manager(),
         reminder_sync_service(ctx),
@@ -109,7 +109,7 @@ def get_update_meeting_use_case(ctx: TenantContext) -> UpdateMeetingUseCase:
 
 def get_delete_meeting_use_case(ctx: TenantContext) -> DeleteMeetingUseCase:
     return DeleteMeetingUseCase(
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         recorder(ctx),
         transaction_manager(),
         reminder_sync_service(ctx),
@@ -120,7 +120,7 @@ def get_delete_meeting_use_case(ctx: TenantContext) -> DeleteMeetingUseCase:
 
 def get_add_meeting_conference_use_case(ctx: TenantContext) -> AddMeetingConferenceUseCase:
     return AddMeetingConferenceUseCase(
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         conference_service(ctx),
     )
 

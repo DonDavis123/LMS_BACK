@@ -31,10 +31,10 @@ def get_log_email_compose_use_case(ctx: TenantContext) -> LogEmailComposeUseCase
     return LogEmailComposeUseCase(
         lookups={
             RecordType.LEAD: RepositoryRecordLookup(
-                DjangoLeadRepository(company_id=ctx.company_id)
+                DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id)
             ),
             RecordType.CONTACT: RepositoryRecordLookup(
-                DjangoContactRepository(company_id=ctx.company_id)
+                DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id)
             ),
         },
         compose_log=TimelineComposeLog(

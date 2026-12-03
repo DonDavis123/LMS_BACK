@@ -5,5 +5,8 @@ from src.modules.timeline.infrastructure.persistence.django_timeline_repository 
 
 def get_timeline_use_case(ctx: TenantContext) -> GetTimelineUseCase:
     return GetTimelineUseCase(
-        timeline_repository=DjangoTimelineRepository(company_id=ctx.company_id),
+        timeline_repository=DjangoTimelineRepository(
+            company_id=ctx.company_id,
+            visible_to_user_id=ctx.visibility_user_id,
+        ),
     )

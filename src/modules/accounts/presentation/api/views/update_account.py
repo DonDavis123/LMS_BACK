@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from src.modules.shared.presentation.error_body import error_body
 from src.modules.shared.presentation.permissions import IsCompanyUser
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 
 from src.modules.accounts.application.dto.update_account import (
@@ -20,7 +21,7 @@ from ..serializers.edit_account import UpdateAccountSerializer
 
 
 class UpdateAccountView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def put(self, request, account_id: UUID):
         serializer = UpdateAccountSerializer(

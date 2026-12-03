@@ -9,7 +9,7 @@ from src.modules.leads.presentation.api.dependencies.lead_dependencies import (
     get_leads_use_case,
 )
 from src.modules.leads.presentation.api.serializers import LeadSerializer
-from src.modules.leads.presentation.permissions.is_admin import IsAdmin
+from src.modules.leads.presentation.permissions.can_view_leads import CanViewLeads
 from src.modules.shared.presentation.query_params import parse_list_query
 
 
@@ -18,7 +18,7 @@ class GetLeadsView(APIView):
     permission_classes = [
         IsAuthenticated,
         IsCompanyUser,
-        IsAdmin,
+        CanViewLeads,
     ]
 
     def get(self, request):

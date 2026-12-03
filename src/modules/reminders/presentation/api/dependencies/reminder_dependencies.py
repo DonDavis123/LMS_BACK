@@ -39,8 +39,8 @@ def get_create_reminder_use_case(ctx: TenantContext) -> CreateReminderUseCase:
     return CreateReminderUseCase(
         DjangoReminderRepository(company_id=ctx.company_id),
         DjangoUserRepository(company_id=ctx.company_id),
-        DjangoTaskRepository(company_id=ctx.company_id),
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         transaction_manager(),
     )
 
@@ -56,8 +56,8 @@ def get_get_reminders_use_case(ctx: TenantContext) -> GetRemindersUseCase:
 def get_update_reminder_use_case(ctx: TenantContext) -> UpdateReminderUseCase:
     return UpdateReminderUseCase(
         DjangoReminderRepository(company_id=ctx.company_id),
-        DjangoTaskRepository(company_id=ctx.company_id),
-        DjangoMeetingRepository(company_id=ctx.company_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoMeetingRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         transaction_manager(),
     )
 

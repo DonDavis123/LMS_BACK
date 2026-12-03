@@ -50,10 +50,10 @@ def transaction_manager():
 
 def get_create_call_use_case(ctx: TenantContext) -> CreateCallUseCase:
     return CreateCallUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
-        DjangoLeadRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoAccountRepository(company_id=ctx.company_id),
         recorder(ctx),
         transaction_manager(),
@@ -62,32 +62,32 @@ def get_create_call_use_case(ctx: TenantContext) -> CreateCallUseCase:
 
 def get_call_detail_use_case(ctx: TenantContext) -> GetCallDetailUseCase:
     return GetCallDetailUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
     )
 
 
 def get_calls_use_case(ctx: TenantContext) -> GetCallsUseCase:
-    return GetCallsUseCase(DjangoCallRepository(company_id=ctx.company_id))
+    return GetCallsUseCase(DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_call_records_use_case(ctx: TenantContext) -> GetCallRecordsUseCase:
     return GetCallRecordsUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
     )
 
 
 def get_call_record_history_use_case(ctx: TenantContext) -> GetCallRecordHistoryUseCase:
     return GetCallRecordHistoryUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
     )
 
 
 def get_update_call_use_case(ctx: TenantContext) -> UpdateCallUseCase:
     return UpdateCallUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         recorder(ctx),
         transaction_manager(),
     )
@@ -95,7 +95,7 @@ def get_update_call_use_case(ctx: TenantContext) -> UpdateCallUseCase:
 
 def get_delete_call_use_case(ctx: TenantContext) -> DeleteCallUseCase:
     return DeleteCallUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         recorder(ctx),
         transaction_manager(),
     )
@@ -123,7 +123,7 @@ def get_upload_call_recording_use_case(ctx: TenantContext) -> UploadCallRecordin
     max_size_bytes, max_per_call = recording_limits()
 
     return UploadCallRecordingUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingRepository(company_id=ctx.company_id),
         DjangoRecordingStorage(company_id=ctx.company_id),
         recorder(ctx),
@@ -137,14 +137,14 @@ def get_upload_call_recording_use_case(ctx: TenantContext) -> UploadCallRecordin
 
 def get_list_call_recordings_use_case(ctx: TenantContext) -> ListCallRecordingsUseCase:
     return ListCallRecordingsUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingRepository(company_id=ctx.company_id),
     )
 
 
 def get_call_recording_file_use_case(ctx: TenantContext) -> GetCallRecordingFileUseCase:
     return GetCallRecordingFileUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingRepository(company_id=ctx.company_id),
         DjangoRecordingStorage(company_id=ctx.company_id),
     )
@@ -152,7 +152,7 @@ def get_call_recording_file_use_case(ctx: TenantContext) -> GetCallRecordingFile
 
 def get_delete_call_recording_use_case(ctx: TenantContext) -> DeleteCallRecordingUseCase:
     return DeleteCallRecordingUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingRepository(company_id=ctx.company_id),
         DjangoRecordingStorage(company_id=ctx.company_id),
         recorder(ctx),
@@ -203,7 +203,7 @@ def get_request_recording_transcription_use_case(
     ctx: TenantContext,
 ) -> RequestRecordingTranscriptionUseCase:
     return RequestRecordingTranscriptionUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingRepository(company_id=ctx.company_id),
         DjangoCallRecordingTranscriptRepository(company_id=ctx.company_id),
         get_transcription_service(),
@@ -217,7 +217,7 @@ def get_request_recording_transcription_use_case(
 
 def get_recording_transcript_use_case(ctx: TenantContext) -> GetRecordingTranscriptUseCase:
     return GetRecordingTranscriptUseCase(
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingRepository(company_id=ctx.company_id),
         DjangoCallRecordingTranscriptRepository(company_id=ctx.company_id),
     )

@@ -22,6 +22,7 @@ from src.modules.meetings.domain.enums.conference_status import ConferenceStatus
 from src.modules.meetings.domain.enums.meeting_participant_type import MeetingParticipantType
 from src.modules.meetings.domain.enums.meeting_related_record_type import MeetingRelatedRecordType
 from src.modules.shared.application.dto.list_query import ListQuery, PaginatedResult
+from src.modules.shared.infrastructure.persistence.record_visibility import meeting_visibility
 from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
@@ -39,13 +40,21 @@ from .models import (
 
 
 class DjangoMeetingRepository(MeetingRepository):
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): only the meetings
+        # they host / attend or that are linked to their leads / contacts.
+        self._visible_to_user_id = visible_to_user_id
 
     def _base_queryset(self):
-        return DjangoMeetingModel.objects.filter(company_id=self._company_id)
+        queryset = DjangoMeetingModel.objects.filter(company_id=self._company_id)
+        if self._visible_to_user_id is not None:
+            queryset = queryset.filter(
+                meeting_visibility(self._company_id, self._visible_to_user_id)
+            )
+        return queryset
     """Django persistence implementation of the Meeting repository contract."""
 
     def save(self, meeting: Meeting) -> Meeting:

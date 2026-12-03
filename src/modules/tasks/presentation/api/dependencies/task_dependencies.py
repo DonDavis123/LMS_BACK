@@ -30,10 +30,10 @@ def reminder_sync_service(ctx: TenantContext):
 
 def get_create_task_use_case(ctx: TenantContext) -> CreateTaskUseCase:
     return CreateTaskUseCase(
-        DjangoTaskRepository(company_id=ctx.company_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
-        DjangoLeadRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoAccountRepository(company_id=ctx.company_id),
         recorder(ctx),
         transaction_manager(),
@@ -42,19 +42,19 @@ def get_create_task_use_case(ctx: TenantContext) -> CreateTaskUseCase:
 
 
 def get_task_use_case(ctx: TenantContext) -> GetTaskUseCase:
-    return GetTaskUseCase(DjangoTaskRepository(company_id=ctx.company_id))
+    return GetTaskUseCase(DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_tasks_use_case(ctx: TenantContext) -> GetTasksUseCase:
-    return GetTasksUseCase(DjangoTaskRepository(company_id=ctx.company_id))
+    return GetTasksUseCase(DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_update_task_use_case(ctx: TenantContext) -> UpdateTaskUseCase:
     return UpdateTaskUseCase(
-        DjangoTaskRepository(company_id=ctx.company_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
-        DjangoLeadRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoAccountRepository(company_id=ctx.company_id),
         recorder(ctx),
         transaction_manager(),
@@ -64,7 +64,7 @@ def get_update_task_use_case(ctx: TenantContext) -> UpdateTaskUseCase:
 
 def get_delete_task_use_case(ctx: TenantContext) -> DeleteTaskUseCase:
     return DeleteTaskUseCase(
-        DjangoTaskRepository(company_id=ctx.company_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         recorder(ctx),
         transaction_manager(),
         reminder_sync_service(ctx),

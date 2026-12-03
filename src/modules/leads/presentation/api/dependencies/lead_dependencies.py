@@ -55,25 +55,25 @@ def recorder(ctx: TenantContext):
 
 
 def get_create_lead_use_case(ctx: TenantContext) -> CreateLeadUseCase:
-    return CreateLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id), DjangoUserRepository(company_id=ctx.company_id), recorder(ctx), DjangoTransactionManager(), picklist_repository=DjangoPicklistRepository(company_id=ctx.company_id), duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id)))
+    return CreateLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoUserRepository(company_id=ctx.company_id), recorder(ctx), DjangoTransactionManager(), picklist_repository=DjangoPicklistRepository(company_id=ctx.company_id), duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id)))
 
 
 def get_update_lead_use_case(ctx: TenantContext) -> UpdateLeadUseCase:
     return UpdateLeadUseCase(
-        DjangoLeadRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
         recorder(ctx),
         DjangoTransactionManager(),
         picklist_repository=DjangoPicklistRepository(company_id=ctx.company_id),
-        duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id)),
+        duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id), hide_record_names=ctx.is_restricted),
     )
 
 def get_leads_use_case(ctx: TenantContext) -> GetLeadsUseCase:
-    return GetLeadsUseCase(DjangoLeadRepository(company_id=ctx.company_id))
+    return GetLeadsUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_lead_details_use_case(ctx: TenantContext) -> GetLeadDetailsUseCase:
-    return GetLeadDetailsUseCase(DjangoLeadRepository(company_id=ctx.company_id))
+    return GetLeadDetailsUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_lead_summary_generator() -> GeminiLeadSummaryGenerator:
@@ -93,9 +93,9 @@ def get_lead_summary_generator() -> GeminiLeadSummaryGenerator:
 
 def get_generate_lead_summary_use_case(ctx: TenantContext) -> GenerateLeadSummaryUseCase:
     return GenerateLeadSummaryUseCase(
-        DjangoLeadRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingTranscriptRepository(company_id=ctx.company_id),
         get_lead_summary_generator(),
         DjangoLeadSummaryRepository(company_id=ctx.company_id),
@@ -104,21 +104,21 @@ def get_generate_lead_summary_use_case(ctx: TenantContext) -> GenerateLeadSummar
 
 def get_lead_summary_use_case(ctx: TenantContext) -> GetLeadSummaryUseCase:
     return GetLeadSummaryUseCase(
-        DjangoLeadRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoLeadSummaryRepository(company_id=ctx.company_id),
     )
 
 
 def get_delete_lead_use_case(ctx: TenantContext) -> DeleteLeadUseCase:
-    return DeleteLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id), DjangoTaskRepository(company_id=ctx.company_id), DjangoCallRepository(company_id=ctx.company_id), DjangoTimelineRepository(company_id=ctx.company_id), DjangoTransactionManager())
+    return DeleteLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoTimelineRepository(company_id=ctx.company_id), DjangoTransactionManager())
 
 
 def get_convert_lead_use_case(ctx: TenantContext) -> ConvertLeadUseCase:
-    return ConvertLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id), DjangoUserRepository(company_id=ctx.company_id), DjangoTransactionManager(), recorder(ctx), deal_repository=DjangoDealRepository(company_id=ctx.company_id))
+    return ConvertLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoUserRepository(company_id=ctx.company_id), DjangoTransactionManager(), recorder(ctx), deal_repository=DjangoDealRepository(company_id=ctx.company_id))
 
 
 def get_conversion_check_use_case(ctx: TenantContext) -> ConversionCheckUseCase:
-    return ConversionCheckUseCase(DjangoLeadRepository(company_id=ctx.company_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id))
+    return ConversionCheckUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 # --- Lead import (review steps) -------------------------------------------
@@ -138,7 +138,7 @@ def get_upload_import_file_use_case(ctx: TenantContext) -> UploadImportFileUseCa
 def get_preview_import_mapping_use_case(ctx: TenantContext) -> PreviewImportMappingUseCase:
     return PreviewImportMappingUseCase(
         _import_job_repository(ctx),
-        DjangoLeadRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
         DjangoPicklistRepository(company_id=ctx.company_id),
         ctx,
@@ -148,7 +148,7 @@ def get_preview_import_mapping_use_case(ctx: TenantContext) -> PreviewImportMapp
 def get_validate_import_use_case(ctx: TenantContext) -> ValidateImportUseCase:
     return ValidateImportUseCase(
         _import_job_repository(ctx),
-        DjangoLeadRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoUserRepository(company_id=ctx.company_id),
         DjangoPicklistRepository(company_id=ctx.company_id),
         ctx,

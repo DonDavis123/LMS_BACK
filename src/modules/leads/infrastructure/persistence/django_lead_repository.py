@@ -16,6 +16,10 @@ from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
 )
+from src.modules.shared.infrastructure.persistence.record_visibility import (
+    lead_visibility,
+    scope_cache_parts,
+)
 
 from src.modules.leads.application.interfaces.lead_repository import (
     LeadRepository,
@@ -84,13 +88,23 @@ class DjangoLeadRepository(LeadRepository):
         "name_pending",
     )
 
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): only their leads.
+        self._visible_to_user_id = visible_to_user_id
+
+    def _scope_cache_parts(self) -> dict:
+        return scope_cache_parts(self._visible_to_user_id)
 
     def _base_queryset(self):
-        return DjangoLeadModel.objects.filter(company_id=self._company_id)
+        queryset = DjangoLeadModel.objects.filter(company_id=self._company_id)
+        if self._visible_to_user_id is not None:
+            queryset = queryset.filter(
+                lead_visibility(self._company_id, self._visible_to_user_id)
+            )
+        return queryset
 
     def save(self, lead: Lead) -> Lead:
         model, created = self._base_queryset().update_or_create(
@@ -229,6 +243,7 @@ class DjangoLeadRepository(LeadRepository):
             count_cache.build_filter_parts(
                 query.search,
                 query.filters,
+                **self._scope_cache_parts(),
                 is_deleted=False,
                 is_converted=False,
                 hide_closed=hide_closed,

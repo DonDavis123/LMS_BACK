@@ -15,6 +15,7 @@ from src.modules.meetings.domain.entities.meeting import Meeting
 from src.modules.meetings.domain.enums.meeting_participant_type import MeetingParticipantType
 from src.modules.shared.application.interfaces.transaction_manager import TransactionManager
 from src.modules.timeline.application.interfaces.timeline_recorder import TimelineRecorder
+from src.modules.shared.application.services.restricted_actor import is_restricted_actor
 from src.modules.users.application.interfaces.user_repository import UserRepository
 
 
@@ -130,6 +131,11 @@ class CreateMeetingUseCase:
         creator = self.user_repository.get_by_id(created_by_id)
         if creator is None or not creator.is_active:
             raise ValueError("Meeting creator does not exist or is inactive.")
+        # A Relationship Manager can only schedule meetings they host.
+        if host_id != created_by_id and is_restricted_actor(
+            self.user_repository, created_by_id
+        ):
+            raise ValueError("You can only create meetings that you host.")
 
     def _validate_related(self, groups: tuple[RelatedGroup, ...]) -> None:
         validate_related_groups(groups, self.lead_repository, self.contact_repository)

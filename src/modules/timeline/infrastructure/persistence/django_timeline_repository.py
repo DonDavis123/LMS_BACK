@@ -11,15 +11,25 @@ from src.modules.deals.infrastructure.persistence.models.django_deal_model impor
 from src.modules.leads.infrastructure.persistence.django_lead_model import DjangoLeadModel
 from src.modules.meetings.infrastructure.persistence.models.django_meeting_model import DjangoMeetingModel
 from src.modules.tasks.infrastructure.persistence.models.django_task_model import DjangoTaskModel
+from src.modules.shared.infrastructure.persistence.record_visibility import (
+    call_visibility,
+    contact_visibility,
+    lead_visibility,
+    meeting_visibility,
+    task_visibility,
+)
 from src.modules.timeline.application.interfaces.timeline_repository import TimelineRepository
 from src.modules.timeline.infrastructure.persistence.models import TimelineEvent, TimelineEventTarget
 
 
 class DjangoTimelineRepository(TimelineRepository):
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): a timeline can only
+        # be read for the records they are allowed to see.
+        self._visible_to_user_id = visible_to_user_id
 
     def _base_queryset(self):
         return TimelineEvent.objects.filter(company_id=self._company_id)
@@ -217,4 +227,17 @@ class DjangoTimelineRepository(TimelineRepository):
         model = models.get(entity_type)
         if model is None:
             raise ValueError("Unsupported timeline entity type.")
-        return model.objects.filter(id=entity_id, company_id=self._company_id, is_deleted=False).exists()
+        queryset = model.objects.filter(id=entity_id, company_id=self._company_id, is_deleted=False)
+        if self._visible_to_user_id is not None:
+            visibility = {
+                "LEAD": lead_visibility,
+                "CONTACT": contact_visibility,
+                "TASK": task_visibility,
+                "MEETING": meeting_visibility,
+                "CALL": call_visibility,
+            }.get(entity_type)
+            if visibility is None:
+                # Companies and deals are closed to restricted roles.
+                return False
+            queryset = queryset.filter(visibility(self._company_id, self._visible_to_user_id))
+        return queryset.exists()

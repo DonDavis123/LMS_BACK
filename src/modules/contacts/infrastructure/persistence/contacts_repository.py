@@ -19,6 +19,10 @@ from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
 )
+from src.modules.shared.infrastructure.persistence.record_visibility import (
+    contact_visibility,
+    scope_cache_parts,
+)
 from src.modules.tasks.domain.enums.task_status import TaskStatus
 from src.modules.tasks.infrastructure.persistence.models import (
     DjangoTaskModel,
@@ -58,13 +62,23 @@ class DjangoContactRepository(ContactRepository):
         "is_deleted",
     )
 
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): only their contacts.
+        self._visible_to_user_id = visible_to_user_id
+
+    def _scope_cache_parts(self) -> dict:
+        return scope_cache_parts(self._visible_to_user_id)
 
     def _base_queryset(self):
-        return DjangoContactModel.objects.filter(company_id=self._company_id)
+        queryset = DjangoContactModel.objects.filter(company_id=self._company_id)
+        if self._visible_to_user_id is not None:
+            queryset = queryset.filter(
+                contact_visibility(self._company_id, self._visible_to_user_id)
+            )
+        return queryset
 
     def save(self, contact: Contact) -> Contact:
         # A contact may only report to a contact of the same company. Soft-
@@ -228,6 +242,7 @@ class DjangoContactRepository(ContactRepository):
             count_cache.build_filter_parts(
                 query.search,
                 query.filters,
+                **self._scope_cache_parts(),
                 is_deleted=False,
             ),
             queryset.count,

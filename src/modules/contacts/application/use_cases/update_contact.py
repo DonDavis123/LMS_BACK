@@ -9,7 +9,8 @@ from src.modules.picklists.application.services.option_validation import resolve
 from src.modules.shared.application.dto.contact_point_match import RECORD_CONTACT
 from src.modules.shared.application.services.duplicate_guard import DuplicateGuard
 from src.modules.users.application.interfaces.user_repository import UserRepository
-from src.modules.users.domain.entities.role import UserRole
+from src.modules.users.domain.entities.role import is_owner_role
+from src.modules.shared.application.services.restricted_actor import is_restricted_actor
 from src.modules.timeline.application.interfaces.timeline_recorder import TimelineRecorder
 from src.modules.timeline.application.services.change_tracker import (
     build_field_changes,
@@ -99,13 +100,19 @@ class UpdateContactUseCase:
                 contact_owner_id = fields["contact_owner_id"]
                 if contact_owner_id is None:
                     raise ValueError("Contact owner cannot be null.")
+                # A Relationship Manager cannot hand a contact to someone else.
+                if (
+                    contact_owner_id != contact.contact_owner_id
+                    and is_restricted_actor(self.user_repository, current_user_id)
+                ):
+                    raise ValueError("You are not allowed to reassign contacts.")
                 owner = self.user_repository.get_by_id(contact_owner_id)
                 if owner is None:
                     raise ValueError("Contact owner does not exist.")
                 if not owner.is_active:
                     raise ValueError("Contact owner is inactive.")
-                if owner.role not in {UserRole.ADMIN, UserRole.SUPERADMIN}:
-                    raise ValueError("Contact owner must be an ADMIN or SUPERADMIN.")
+                if not is_owner_role(owner.role):
+                    raise ValueError("Contact owner must be an ADMIN, SUPERADMIN or RELATIONSHIP_MANAGER.")
                 contact.contact_owner_id = contact_owner_id
 
             for field in updateable_fields:

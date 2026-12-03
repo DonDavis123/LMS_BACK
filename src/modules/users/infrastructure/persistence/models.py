@@ -14,6 +14,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         ADMIN = "ADMIN", "Admin"
         SALES_MANAGER = "SALES_MANAGER", "Sales Manager"
         SALES_EXECUTIVE = "SALES_EXECUTIVE", "Sales Executive"
+        RELATIONSHIP_MANAGER = "RELATIONSHIP_MANAGER", "Relationship Manager"
         PLATFORM_SUPERADMIN = "PLATFORM_SUPERADMIN", "Platform Superadmin"
 
     id = models.UUIDField(

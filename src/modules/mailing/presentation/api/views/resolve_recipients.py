@@ -30,8 +30,9 @@ class ResolveMailRecipientsView(APIView):
     Read rules, mirrored from the existing screens:
 
     * contacts, accounts: any company user (their list and detail views).
-    * leads, filter selection: admins only, as the lead list
-      (``LeadPermissions.can_view_all_leads``).
+    * leads, filter selection: admins and Relationship Managers, as the lead
+      list (``LeadPermissions.can_view_leads``); a Relationship Manager only
+      ever reaches their own leads and contacts.
     * leads, ids selection: any company user, as the lead detail view.
     """
 
@@ -54,7 +55,7 @@ class ResolveMailRecipientsView(APIView):
         if (
             entity is MailEntity.LEADS
             and isinstance(selection, FilterSelection)
-            and not LeadPermissions.can_view_all_leads(request.user)
+            and not LeadPermissions.can_view_leads(request.user)
         ):
             raise PermissionDenied("You do not have permission to view leads.")
 

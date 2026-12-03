@@ -14,6 +14,7 @@ from src.modules.accounts.presentation.api.dependencies.account_dependencies imp
     get_account_summary_use_case,
 )
 from src.modules.shared.presentation.permissions import IsCompanyUser
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.throttles import (
     AIGenerationCompanyThrottle,
     AIGenerationUserThrottle,
@@ -34,7 +35,7 @@ class GenerateAccountSummaryView(APIView):
     costs a model request.
     """
 
-    permission_classes = [IsAuthenticated, IsCompanyUser]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
     # Every POST costs a Gemini request: limited per user and per company
     # (GET never calls the model and is not counted).
     throttle_classes = [AIGenerationUserThrottle, AIGenerationCompanyThrottle]

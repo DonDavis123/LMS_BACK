@@ -29,30 +29,30 @@ def recorder(ctx: TenantContext):
 
 
 def get_create_contact_use_case(ctx: TenantContext) -> CreateContactUseCase:
-    return CreateContactUseCase(DjangoContactRepository(company_id=ctx.company_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoUserRepository(company_id=ctx.company_id), recorder(ctx), DjangoTransactionManager(), duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id)))
+    return CreateContactUseCase(DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoUserRepository(company_id=ctx.company_id), recorder(ctx), DjangoTransactionManager(), duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id)))
 
 
 def get_contacts_use_case(ctx: TenantContext) -> GetContactsUseCase:
-    return GetContactsUseCase(DjangoContactRepository(company_id=ctx.company_id))
+    return GetContactsUseCase(DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_contact_details_use_case(ctx: TenantContext) -> GetContactDetailsUseCase:
-    return GetContactDetailsUseCase(DjangoContactRepository(company_id=ctx.company_id))
+    return GetContactDetailsUseCase(DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
 
 
 def get_update_contact_use_case(ctx: TenantContext) -> UpdateContactUseCase:
     return UpdateContactUseCase(
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoAccountRepository(company_id=ctx.company_id),
         DjangoUserRepository(company_id=ctx.company_id),
         recorder(ctx),
         DjangoTransactionManager(),
         picklist_repository=DjangoPicklistRepository(company_id=ctx.company_id),
-        duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id)),
+        duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id), hide_record_names=ctx.is_restricted),
     )
 
 def get_delete_contact_use_case(ctx: TenantContext) -> DeleteContactUseCase:
-    return DeleteContactUseCase(DjangoContactRepository(company_id=ctx.company_id), DjangoTaskRepository(company_id=ctx.company_id), DjangoCallRepository(company_id=ctx.company_id), DjangoTimelineRepository(company_id=ctx.company_id), DjangoTransactionManager())
+    return DeleteContactUseCase(DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoTimelineRepository(company_id=ctx.company_id), DjangoTransactionManager())
 
 
 def get_contact_summary_generator() -> GeminiContactSummaryGenerator:
@@ -72,9 +72,9 @@ def get_contact_summary_generator() -> GeminiContactSummaryGenerator:
 
 def get_generate_contact_summary_use_case(ctx: TenantContext) -> GenerateContactSummaryUseCase:
     return GenerateContactSummaryUseCase(
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingTranscriptRepository(company_id=ctx.company_id),
         get_contact_summary_generator(),
         DjangoContactSummaryRepository(company_id=ctx.company_id),
@@ -83,6 +83,6 @@ def get_generate_contact_summary_use_case(ctx: TenantContext) -> GenerateContact
 
 def get_contact_summary_use_case(ctx: TenantContext) -> GetContactSummaryUseCase:
     return GetContactSummaryUseCase(
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoContactSummaryRepository(company_id=ctx.company_id),
     )

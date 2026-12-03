@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.modules.shared.presentation.permissions import IsCompanyUser
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 
 from src.modules.accounts.application.dto.account_document import (
@@ -26,7 +27,7 @@ NOT_FOUND_MESSAGES = {"Company not found.", "Document not found."}
 
 
 class AccountDocumentDetailView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def put(self, request, account_id: UUID, document_id: UUID):
         serializer = AccountDocumentInputSerializer(data=request.data)

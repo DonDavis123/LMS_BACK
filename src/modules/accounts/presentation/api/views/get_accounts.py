@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.modules.shared.presentation.permissions import IsCompanyUser
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 
 from src.modules.accounts.presentation.api.dependencies.account_dependencies import (
@@ -15,7 +16,7 @@ from ..serializers.get_accounts import AccountSerializer
 
 
 class GetAccountsView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def get(self, request):
         ctx = get_tenant_context(request)

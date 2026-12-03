@@ -51,7 +51,7 @@ def get_accounts_use_case(ctx: TenantContext) -> GetAccountsUseCase:
 def get_account_details_use_case(ctx: TenantContext) -> GetAccountDetailsUseCase:
     return GetAccountDetailsUseCase(
         DjangoAccountRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoAccountDocumentRepository(company_id=ctx.company_id),
     )
 
@@ -70,9 +70,9 @@ def get_update_account_use_case(ctx: TenantContext) -> UpdateAccountUseCase:
 def get_delete_account_use_case(ctx: TenantContext) -> DeleteAccountUseCase:
     return DeleteAccountUseCase(
         DjangoAccountRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
-        DjangoTaskRepository(company_id=ctx.company_id),
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoTaskRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
         DjangoTransactionManager(),
     )
@@ -130,9 +130,9 @@ def get_account_summary_generator() -> GeminiAccountSummaryGenerator:
 def get_generate_account_summary_use_case(ctx: TenantContext) -> GenerateAccountSummaryUseCase:
     return GenerateAccountSummaryUseCase(
         DjangoAccountRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoTimelineRepository(company_id=ctx.company_id),
-        DjangoCallRepository(company_id=ctx.company_id),
+        DjangoCallRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoCallRecordingTranscriptRepository(company_id=ctx.company_id),
         get_account_summary_generator(),
         DjangoAccountSummaryRepository(company_id=ctx.company_id),

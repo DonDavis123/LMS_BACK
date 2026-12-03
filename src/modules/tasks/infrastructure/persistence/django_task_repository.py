@@ -10,6 +10,10 @@ from src.modules.tasks.application.interfaces.task_repository import (
 )
 from src.modules.shared.application.dto.list_query import FilterCondition, ListQuery, PaginatedResult
 from src.modules.shared.infrastructure.caching import count_cache
+from src.modules.shared.infrastructure.persistence.record_visibility import (
+    scope_cache_parts,
+    task_visibility,
+)
 from src.modules.shared.infrastructure.persistence.list_projection import (
     list_columns,
 )
@@ -26,13 +30,24 @@ from .models import DjangoTaskModel
 
 class DjangoTaskRepository(TaskRepository):
 
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): only the tasks that
+        # belong to them or to their leads / contacts.
+        self._visible_to_user_id = visible_to_user_id
+
+    def _scope_cache_parts(self) -> dict:
+        return scope_cache_parts(self._visible_to_user_id)
 
     def _base_queryset(self):
-        return DjangoTaskModel.objects.filter(company_id=self._company_id)
+        queryset = DjangoTaskModel.objects.filter(company_id=self._company_id)
+        if self._visible_to_user_id is not None:
+            queryset = queryset.filter(
+                task_visibility(self._company_id, self._visible_to_user_id)
+            )
+        return queryset
 
     # The task list returns the whole task row but only the *name* of each
     # related record, so the joins read just those columns.
@@ -144,6 +159,7 @@ class DjangoTaskRepository(TaskRepository):
             count_cache.build_filter_parts(
                 query.search,
                 query.filters,
+                **self._scope_cache_parts(),
                 variant="all",
                 is_deleted=False,
             ),
@@ -178,6 +194,7 @@ class DjangoTaskRepository(TaskRepository):
             count_cache.build_filter_parts(
                 query.search,
                 query.filters,
+                **self._scope_cache_parts(),
                 variant="with_relations",
                 is_deleted=False,
             ),

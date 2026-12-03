@@ -46,7 +46,7 @@ from src.modules.shared.application.interfaces.transaction_manager import (
 from src.modules.users.application.interfaces.user_repository import (
     UserRepository,
 )
-from src.modules.users.domain.entities.role import UserRole
+from src.modules.users.domain.entities.role import is_owner_role
 from src.modules.timeline.application.interfaces.timeline_recorder import TimelineRecorder
 
 
@@ -118,12 +118,9 @@ class ConvertLeadUseCase:
                 "Lead owner is inactive."
             )
 
-        if owner.role not in {
-            UserRole.ADMIN,
-            UserRole.SUPERADMIN,
-        }:
+        if not is_owner_role(owner.role):
             raise ValueError(
-                "Lead owner must be an ADMIN or SUPERADMIN."
+                "Lead owner must be an ADMIN, SUPERADMIN or RELATIONSHIP_MANAGER."
             )
 
         # --------------------------------------------------

@@ -25,6 +25,7 @@ from src.modules.timeline.application.services.change_tracker import (
     format_field_changes,
     resolve_relationship_changes,
 )
+from src.modules.shared.application.services.restricted_actor import is_restricted_actor
 from src.modules.users.application.interfaces.user_repository import UserRepository
 
 
@@ -69,6 +70,11 @@ class UpdateMeetingUseCase:
             raise ValueError(f"Unsupported Meeting fields: {', '.join(sorted(unknown))}.")
 
         if "host_id" in fields:
+            # A Relationship Manager cannot hand a meeting to another host.
+            if fields["host_id"] != meeting.host_id and is_restricted_actor(
+                self.user_repository, current_user_id
+            ):
+                raise ValueError("You are not allowed to change the meeting host.")
             self._validate_user(fields["host_id"], "Meeting host")
 
         fields = dict(fields)

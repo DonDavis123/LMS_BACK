@@ -40,7 +40,7 @@ from src.modules.shared.application.tenant_context import TenantContext
 def _contact_source(ctx: TenantContext) -> RecipientSource:
     return ContactRecipientSource(
         get_contacts_use_case(ctx),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
         DjangoAccountRepository(company_id=ctx.company_id),
     )
 
@@ -48,7 +48,7 @@ def _contact_source(ctx: TenantContext) -> RecipientSource:
 def _lead_source(ctx: TenantContext) -> RecipientSource:
     return LeadRecipientSource(
         get_leads_use_case(ctx),
-        DjangoLeadRepository(company_id=ctx.company_id),
+        DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
     )
 
 
@@ -56,7 +56,7 @@ def _account_source(ctx: TenantContext) -> RecipientSource:
     return AccountRecipientSource(
         get_accounts_use_case(ctx),
         DjangoAccountRepository(company_id=ctx.company_id),
-        DjangoContactRepository(company_id=ctx.company_id),
+        DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id),
     )
 
 
