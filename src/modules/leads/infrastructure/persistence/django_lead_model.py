@@ -44,6 +44,7 @@ class DjangoLeadModel(models.Model):
         NOT_CONTACTED = "Not Contacted", "Not Contacted"
         PRE_QUALIFIED = "Pre-Qualified", "Pre-Qualified"
         NOT_QUALIFIED = "Not Qualified", "Not Qualified"
+        CLOSED = "Closed", "Closed"
 
     class LeadIndustry(models.TextChoices):
         NONE = "None", "None"

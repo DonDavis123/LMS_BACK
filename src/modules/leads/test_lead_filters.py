@@ -318,6 +318,40 @@ class LeadListFilterApiTests(APITestCase):
     def test_mobile_number_filter(self):
         self.assertEqual(self._names([self._f("mobile_number", "contains", "88888")]), ["Mary J"])
 
+    def test_closed_leads_are_hidden_from_the_default_list(self):
+        closed = DjangoLeadModel.objects.create(
+            company=default_test_company(), name="Closed Carl",
+            owner=self.user, lead_status="Closed",
+        )
+        names = self._names(page_size=50)
+        self.assertNotIn("Closed Carl", names)
+        self.assertIn("John Smith", names)
+        # Other filters do not bring it back either.
+        self.assertNotIn(
+            "Closed Carl",
+            self._names([self._f("lead_status", "not_equals", "Contacted")], page_size=50),
+        )
+        self.assertNotIn(
+            "Closed Carl",
+            self._names([self._f("lead_status", "not_in", ["Contacted"])], page_size=50),
+        )
+        self.assertEqual(
+            DjangoLeadModel.objects.filter(pk=closed.pk).count(), 1
+        )
+
+    def test_closed_leads_show_only_when_filtered_on_closed(self):
+        DjangoLeadModel.objects.create(
+            company=default_test_company(), name="Closed Carl",
+            owner=self.user, lead_status="Closed",
+        )
+        self.assertEqual(
+            self._names([self._f("lead_status", "equals", "Closed")]),
+            ["Closed Carl"],
+        )
+        names = self._names([self._f("lead_status", "in", ["Closed", "Contacted"])])
+        self.assertIn("Closed Carl", names)
+        self.assertIn("John Smith", names)
+
     def test_queries_do_not_scale_with_result_count(self):
         for index in range(15):
             DjangoLeadModel.objects.create(company=default_test_company(),

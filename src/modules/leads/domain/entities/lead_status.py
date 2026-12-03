@@ -11,3 +11,4 @@ class LeadStatus(str, Enum):
     NOT_CONTACTED = "Not Contacted"
     PRE_QUALIFIED = "Pre-Qualified"
     NOT_QUALIFIED = "Not Qualified"
+    CLOSED = "Closed"

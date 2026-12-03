@@ -26,6 +26,31 @@ from src.modules.leads.domain.entities.option_text import option_text
 from .django_lead_model import DjangoLeadModel
 
 
+# A lead with this status is finished with: it is kept out of the lead list
+# unless the list is explicitly filtered on the status "Closed".
+CLOSED_STATUS = "Closed"
+
+
+def _filter_selects_closed(filters: tuple[FilterCondition, ...]) -> bool:
+    """True when a Lead Status filter positively picks the "Closed" status."""
+    for condition in filters:
+        if condition.field != "lead_status":
+            continue
+        if condition.operator == "equals":
+            values = [condition.value]
+        elif condition.operator == "in" and isinstance(condition.value, list):
+            values = condition.value
+        else:
+            # not_equals / not_in never bring closed leads back.
+            continue
+        if any(
+            isinstance(v, str) and v.strip().casefold() == CLOSED_STATUS.casefold()
+            for v in values
+        ):
+            return True
+    return False
+
+
 class DjangoLeadRepository(LeadRepository):
 
     SORTABLE_FIELDS = {
@@ -191,6 +216,12 @@ class DjangoLeadRepository(LeadRepository):
                 | Q(company_name__icontains=query.search)
             )
         queryset = self._apply_filters(queryset, query.filters)
+        # Closed leads only show up when the Lead Status filter asks for them.
+        # The decision depends only on the filters, which are already part of
+        # the cache key below.
+        hide_closed = not _filter_selects_closed(query.filters)
+        if hide_closed:
+            queryset = queryset.exclude(lead_status__iexact=CLOSED_STATUS)
         # Every condition that narrows the queryset above is part of the cache key.
         total = count_cache.get_or_count(
             self._company_id,
@@ -200,6 +231,7 @@ class DjangoLeadRepository(LeadRepository):
                 query.filters,
                 is_deleted=False,
                 is_converted=False,
+                hide_closed=hide_closed,
             ),
             queryset.count,
         )
