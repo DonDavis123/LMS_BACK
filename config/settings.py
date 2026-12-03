@@ -100,6 +100,7 @@ INSTALLED_APPS = [
     "src.modules.lead_capture.apps.LeadCaptureConfig",
     "src.modules.google_integration.apps.GoogleIntegrationConfig",
     "src.modules.whatsapp.apps.WhatsappConfig",
+    "src.modules.saved_filters.apps.SavedFiltersConfig",
 ]
 
 

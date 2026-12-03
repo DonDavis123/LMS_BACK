@@ -117,6 +117,11 @@ urlpatterns = [
     ),
 
     path(
+        "api/saved-filters/",
+        include("src.modules.saved_filters.presentation.api.urls"),
+    ),
+
+    path(
         "api/exports/",
         include("src.modules.exports.presentation.api.urls"),
     ),
