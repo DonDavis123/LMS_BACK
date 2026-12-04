@@ -80,6 +80,7 @@ class CreateNotificationUseCase:
             meeting_id=data.meeting_id,
             reminder_id=data.reminder_id,
             lead_import_job_id=data.lead_import_job_id,
+            lead_id=data.lead_id,
         )
 
         def creation():
@@ -88,6 +89,8 @@ class CreateNotificationUseCase:
                 # Only passed when set, so every other notification type is
                 # looked up exactly as before.
                 source["lead_import_job_id"] = notification.lead_import_job_id
+            if notification.lead_id is not None:
+                source["lead_id"] = notification.lead_id
             existing = self.notification_repository.get_existing_for_source(
                 notification_type=notification.notification_type,
                 scheduled_for=notification.scheduled_for,

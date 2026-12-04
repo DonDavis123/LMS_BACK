@@ -736,3 +736,6 @@ REFRESH_COOKIE_DOMAIN = os.getenv(
 REFRESH_COOKIE_MAX_AGE = int(
     SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()
 )
+
+# Lead no-action notifications: hours after creation before an untouched lead alerts its owner.
+LEAD_NO_ACTION_DEFAULT_HOURS = int(os.getenv("LEAD_NO_ACTION_DEFAULT_HOURS", "24"))

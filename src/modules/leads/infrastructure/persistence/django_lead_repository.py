@@ -30,6 +30,7 @@ from src.modules.leads.application.interfaces.lead_repository import (
 from src.modules.leads.domain.entities.lead import Lead
 from src.modules.leads.domain.entities.option_text import option_text
 
+from .django_lead_attention_repository import DjangoLeadAttentionRepository
 from .django_lead_model import DjangoLeadModel
 
 
@@ -89,6 +90,7 @@ class DjangoLeadRepository(LeadRepository):
         "created_at",
         "updated_at",
         "name_pending",
+        "next_action_due_at",
     )
 
     def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
@@ -616,6 +618,10 @@ class DjangoLeadRepository(LeadRepository):
         DjangoLeadModel.objects.bulk_create(models, batch_size=self.IMPORT_BATCH_SIZE)
         # bulk_create sends no signal: one bump for the whole batch.
         count_cache.bump_affected(self._company_id, count_cache.LEADS)
+        # bulk_create sends no signal either: compute the deadlines here.
+        DjangoLeadAttentionRepository(company_id=self._company_id).recompute(
+            [model.id for model in models]
+        )
         return len(models)
 
     def get_many_for_update(self, lead_ids) -> dict[UUID, Lead]:
@@ -665,6 +671,10 @@ class DjangoLeadRepository(LeadRepository):
             )
             # bulk_update sends no signal: one bump for the whole batch.
             count_cache.bump_affected(self._company_id, count_cache.LEADS)
+            # A changed status can close or re-open the deadline.
+            DjangoLeadAttentionRepository(company_id=self._company_id).recompute(
+                [model.id for model in touched]
+            )
         return len(touched)
 
     def get_many_by_ids(self, ids: list[UUID]) -> list[Lead]:
@@ -749,6 +759,7 @@ class DjangoLeadRepository(LeadRepository):
             whatsapp_conversation_id=model.whatsapp_conversation_id,
             first_contacted_at=model.first_contacted_at,
             name_pending=model.name_pending,
+            next_action_due_at=model.next_action_due_at,
         )
 
     @staticmethod
@@ -787,6 +798,7 @@ class DjangoLeadRepository(LeadRepository):
             created_at=model.created_at,
             updated_at=model.updated_at,
             name_pending=model.name_pending,
+            next_action_due_at=model.next_action_due_at,
         )
 
     def get_dedupe_index(self) -> dict:

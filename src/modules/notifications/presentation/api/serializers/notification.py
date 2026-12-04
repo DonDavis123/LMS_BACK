@@ -14,6 +14,9 @@ _DAY_LEVEL_TYPES = {
     NotificationType.TASK_DUE_TODAY,
     NotificationType.MEETING_ONE_DAY,
     NotificationType.MEETING_TODAY,
+    # scheduled_for is a past deadline, so the UI shows created_at.
+    NotificationType.LEAD_NO_ACTION,
+    NotificationType.LEAD_NO_ACTION_DIGEST,
 }
 
 _datetime_field = serializers.DateTimeField()
@@ -29,6 +32,7 @@ class NotificationSerializer(serializers.Serializer):
     meeting_id = serializers.UUIDField(allow_null=True)
     reminder_id = serializers.UUIDField(allow_null=True)
     lead_import_job_id = serializers.UUIDField(allow_null=True, required=False)
+    lead_id = serializers.UUIDField(allow_null=True, required=False)
     scheduled_for = serializers.DateTimeField()
     expires_at = serializers.DateTimeField()
     is_read = serializers.BooleanField()

@@ -38,6 +38,7 @@ class Lead:
     whatsapp_conversation_id: str | None = None
     first_contacted_at: datetime | None = None
     name_pending: bool = False
+    next_action_due_at: datetime | None = None
 
     def __post_init__(self) -> None:
         self.lead_source = option_text(self.lead_source)

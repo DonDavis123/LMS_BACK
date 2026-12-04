@@ -74,6 +74,12 @@ class DjangoNotificationModel(models.Model):
         null=True,
     )
 
+    # Plain id too: the lead a no-action alert is about (leads module).
+    lead_id = models.UUIDField(
+        blank=True,
+        null=True,
+    )
+
     scheduled_for = models.DateTimeField()
 
     expires_at = models.DateTimeField()
@@ -155,6 +161,12 @@ class DjangoNotificationModel(models.Model):
                 fields=["notification_type", "lead_import_job_id", "user"],
                 condition=models.Q(lead_import_job_id__isnull=False),
                 name="notification_lead_import_event_unique",
+            ),
+            # One no-action alert per lead, deadline and user.
+            models.UniqueConstraint(
+                fields=("notification_type", "lead_id", "scheduled_for", "user"),
+                condition=models.Q(lead_id__isnull=False),
+                name="notification_lead_no_action_unique",
             ),
         ]
 

@@ -10,4 +10,5 @@ class LeadsConfig(AppConfig):
         # is saved or deleted.
         from src.modules.leads.infrastructure.persistence import (  # noqa: F401
             count_cache_invalidation,
+            lead_attention_signals,
         )

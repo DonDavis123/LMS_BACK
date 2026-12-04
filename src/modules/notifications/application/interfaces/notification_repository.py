@@ -47,6 +47,7 @@ class NotificationRepository(ABC):
         reminder_id: UUID | None = None,
         user_id: UUID | None = None,
         lead_import_job_id: UUID | None = None,
+        lead_id: UUID | None = None,
     ) -> Notification | None:
         pass
 

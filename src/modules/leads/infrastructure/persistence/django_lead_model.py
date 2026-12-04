@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db.models.functions import Upper
 
@@ -312,9 +313,28 @@ class DjangoLeadModel(models.Model):
         default=False,
     )
 
+    # When to alert the owner that this lead has no follow-up (None = never).
+    # Maintained by the lead attention repository / signals, never by save().
+    next_action_due_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    # The deadline value already notified; a changed deadline re-arms the alert.
+    next_action_notified_for = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     class Meta:
         db_table = "leads"
         indexes = [
+            # Serves the "which leads are due now" scan.
+            models.Index(
+                fields=["company", "next_action_due_at"],
+                condition=Q(next_action_due_at__isnull=False),
+                name="leads_next_action_idx",
+            ),
             # Serves the dashboard aggregates (company + open leads, by date).
             models.Index(
                 fields=["company", "is_deleted", "is_converted", "created_at"],

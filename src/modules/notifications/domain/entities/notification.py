@@ -27,6 +27,8 @@ class Notification:
     dismissed_at: datetime | None
     # The lead import this notification reports on (LEAD_IMPORT_FINISHED only).
     lead_import_job_id: UUID | None = None
+    # The lead a LEAD_NO_ACTION notification is about (plain id, no foreign key).
+    lead_id: UUID | None = None
 
     @classmethod
     def create(
@@ -42,6 +44,7 @@ class Notification:
         reminder_id: UUID | None = None,
         created_at: datetime | None = None,
         lead_import_job_id: UUID | None = None,
+        lead_id: UUID | None = None,
     ) -> "Notification":
         if not isinstance(notification_type, NotificationType):
             try:
@@ -87,6 +90,7 @@ class Notification:
             updated_at=now,
             dismissed_at=None,
             lead_import_job_id=lead_import_job_id,
+            lead_id=lead_id,
         )
 
     def dismiss(self, dismissed_at: datetime | None = None) -> None:
