@@ -36,6 +36,10 @@ from src.modules.shared.infrastructure.caching import count_cache
 from src.modules.shared.infrastructure.persistence.list_projection import (
     list_columns,
 )
+from src.modules.shared.infrastructure.persistence.record_visibility import (
+    deal_visibility,
+    scope_cache_parts,
+)
 from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
@@ -67,13 +71,21 @@ class DjangoDealRepository(DealRepository):
         "owner": SortableField("owner__name", is_text=True),
     }
 
-    def __init__(self, *, company_id: UUID):
+    def __init__(self, *, company_id: UUID, visible_to_user_id: UUID | None = None):
         if company_id is None:
             raise ValueError("company_id is required.")
         self._company_id = company_id
+        # Set for restricted roles (Relationship Manager): only the deals they
+        # own or that are linked to their leads, contacts and accounts.
+        self._visible_to_user_id = visible_to_user_id
 
     def _base_queryset(self):
-        return DjangoDealModel.objects.filter(company_id=self._company_id)
+        queryset = DjangoDealModel.objects.filter(company_id=self._company_id)
+        if self._visible_to_user_id is not None:
+            queryset = queryset.filter(
+                deal_visibility(self._company_id, self._visible_to_user_id)
+            )
+        return queryset
 
     def save(self, deal: Deal) -> Deal:
         model, _ = self._base_queryset().update_or_create(
@@ -140,6 +152,7 @@ class DjangoDealRepository(DealRepository):
                 query.search,
                 query.filters,
                 is_deleted=False,
+                **scope_cache_parts(self._visible_to_user_id),
             ),
             queryset.count,
         )

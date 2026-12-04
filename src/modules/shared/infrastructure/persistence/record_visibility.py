@@ -3,6 +3,9 @@
 A restricted user sees:
 
 * leads they own and contacts they own;
+* deals they own or created, or that are linked to one of their leads,
+  contacts or accounts (the accounts they own, or that one of their
+  contacts belongs to);
 * tasks, meetings and calls that belong to them (owner / assignee / host /
   creator / participant) **or** that are linked to one of their leads or
   contacts.
@@ -20,6 +23,9 @@ from uuid import UUID
 
 from django.db.models import Q
 
+from src.modules.accounts.infrastructure.persistence.django_account_model import (
+    DjangoAccountModel,
+)
 from src.modules.contacts.infrastructure.persistence.django_contact_model import (
     DjangoContactModel,
 )
@@ -56,6 +62,20 @@ def _owned_contacts(company_id: UUID, user_id: UUID):
         company_id=company_id,
         contact_owner_id=user_id,
     ).values("id")
+
+
+def _related_accounts(company_id: UUID, user_id: UUID):
+    """Accounts the user owns, plus the accounts of the contacts they own."""
+    owned = DjangoAccountModel.objects.filter(
+        company_id=company_id,
+        account_owner_id=user_id,
+    ).values("id")
+    of_contacts = DjangoContactModel.objects.filter(
+        company_id=company_id,
+        contact_owner_id=user_id,
+        account_id__isnull=False,
+    ).values("account_id")
+    return Q(id__in=owned) | Q(id__in=of_contacts)
 
 
 def lead_visibility(company_id: UUID, user_id: UUID) -> Q:
@@ -104,4 +124,21 @@ def meeting_visibility(company_id: UUID, user_id: UUID) -> Q:
         | Q(created_by_id=user_id)
         | Q(id__in=related_meeting_ids)
         | Q(id__in=participant_meeting_ids)
+    )
+
+
+def deal_visibility(company_id: UUID, user_id: UUID) -> Q:
+    """Deals the user owns / created, or linked to their leads, contacts
+    or accounts."""
+    accounts = DjangoAccountModel.objects.filter(
+        _related_accounts(company_id, user_id),
+        company_id=company_id,
+    ).values("id")
+
+    return (
+        Q(owner_id=user_id)
+        | Q(created_by_id=user_id)
+        | Q(source_lead_id__in=_owned_leads(company_id, user_id))
+        | Q(contact_id__in=_owned_contacts(company_id, user_id))
+        | Q(account_id__in=accounts)
     )

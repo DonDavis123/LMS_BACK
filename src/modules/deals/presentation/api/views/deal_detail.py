@@ -12,7 +12,7 @@ from src.modules.deals.presentation.api.dependencies.deal_dependencies import (
 )
 from src.modules.deals.presentation.api.errors import validation_error_response
 from src.modules.shared.presentation.permissions import IsCompanyUser
-from src.modules.shared.presentation.role_permissions import IsNotRestrictedRole
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 
 from ..serializers.deal import DealSerializer
@@ -21,7 +21,7 @@ from ..serializers.update_deal import UpdateDealSerializer
 
 
 class DealDetailView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRole]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def get(self, request, deal_id):
         deal = get_deal_use_case(get_tenant_context(request)).execute(deal_id)

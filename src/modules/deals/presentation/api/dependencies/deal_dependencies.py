@@ -38,11 +38,21 @@ def get_create_deal_use_case(ctx: TenantContext) -> CreateDealUseCase:
 
 
 def get_deal_use_case(ctx: TenantContext) -> GetDealUseCase:
-    return GetDealUseCase(DjangoDealRepository(company_id=ctx.company_id))
+    return GetDealUseCase(
+        DjangoDealRepository(
+            company_id=ctx.company_id,
+            visible_to_user_id=ctx.visibility_user_id,
+        )
+    )
 
 
 def get_deals_use_case(ctx: TenantContext) -> GetDealsUseCase:
-    return GetDealsUseCase(DjangoDealRepository(company_id=ctx.company_id))
+    return GetDealsUseCase(
+        DjangoDealRepository(
+            company_id=ctx.company_id,
+            visible_to_user_id=ctx.visibility_user_id,
+        )
+    )
 
 
 def get_update_deal_use_case(ctx: TenantContext) -> UpdateDealUseCase:
@@ -73,8 +83,18 @@ def get_move_deal_stage_use_case(ctx: TenantContext) -> MoveDealStageUseCase:
 
 
 def get_deal_board_use_case(ctx: TenantContext) -> GetDealBoardUseCase:
-    return GetDealBoardUseCase(DjangoDealRepository(company_id=ctx.company_id))
+    return GetDealBoardUseCase(
+        DjangoDealRepository(
+            company_id=ctx.company_id,
+            visible_to_user_id=ctx.visibility_user_id,
+        )
+    )
 
 
 def get_deal_forecast_use_case(ctx: TenantContext) -> GetDealForecastUseCase:
-    return GetDealForecastUseCase(DjangoDealRepository(company_id=ctx.company_id))
+    return GetDealForecastUseCase(
+        DjangoDealRepository(
+            company_id=ctx.company_id,
+            visible_to_user_id=ctx.visibility_user_id,
+        )
+    )

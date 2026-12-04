@@ -9,14 +9,14 @@ from src.modules.deals.presentation.api.dependencies.deal_dependencies import (
 )
 from src.modules.deals.presentation.api.errors import validation_error_response
 from src.modules.shared.presentation.permissions import IsCompanyUser
-from src.modules.shared.presentation.role_permissions import IsNotRestrictedRole
+from src.modules.shared.presentation.role_permissions import IsNotRestrictedRoleForWrites
 from src.modules.shared.presentation.tenant import get_tenant_context
 
 from ..serializers.deal_board import DealBoardQuerySerializer, DealBoardSerializer
 
 
 class DealBoardView(APIView):
-    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRole]
+    permission_classes = [IsAuthenticated, IsCompanyUser, IsNotRestrictedRoleForWrites]
 
     def get(self, request):
         params = DealBoardQuerySerializer(data=request.query_params)

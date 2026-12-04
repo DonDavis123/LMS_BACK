@@ -14,6 +14,7 @@ from src.modules.tasks.infrastructure.persistence.models.django_task_model impor
 from src.modules.shared.infrastructure.persistence.record_visibility import (
     call_visibility,
     contact_visibility,
+    deal_visibility,
     lead_visibility,
     meeting_visibility,
     task_visibility,
@@ -235,9 +236,10 @@ class DjangoTimelineRepository(TimelineRepository):
                 "TASK": task_visibility,
                 "MEETING": meeting_visibility,
                 "CALL": call_visibility,
+                "DEAL": deal_visibility,
             }.get(entity_type)
             if visibility is None:
-                # Companies and deals are closed to restricted roles.
+                # Companies are closed to restricted roles.
                 return False
             queryset = queryset.filter(visibility(self._company_id, self._visible_to_user_id))
         return queryset.exists()
