@@ -65,6 +65,26 @@ def build_prompt(language: str) -> str:
     )
 
 
+def _is_configuration_problem(response: requests.Response) -> bool:
+    """True when Gemini's 400 answer is about the API key / account setup."""
+    try:
+        error = (response.json() or {}).get("error") or {}
+    except ValueError:
+        return False
+    text = json.dumps(error).upper()
+    return any(
+        marker in text
+        for marker in (
+            "API_KEY_INVALID",
+            "API KEY NOT VALID",
+            "API KEY EXPIRED",
+            "FAILED_PRECONDITION",
+            "LOCATION IS NOT SUPPORTED",
+            "BILLING",
+        )
+    )
+
+
 @dataclass(frozen=True)
 class GeminiSummaryConfig:
     api_key: str
@@ -164,6 +184,13 @@ class GeminiLeadSummaryGenerator(LeadSummaryGenerator):
                 "The summary service is busy or its quota is used up. Try again later."
             )
         if status in (401, 403, 404):
+            return LeadSummaryError(
+                "Lead summaries are not available right now. "
+                "Ask your administrator to check the configuration."
+            )
+        # Google reports a bad key, an unsupported region or a missing billing
+        # setup as HTTP 400 (INVALID_ARGUMENT / FAILED_PRECONDITION), not 401/403.
+        if status == 400 and _is_configuration_problem(response):
             return LeadSummaryError(
                 "Lead summaries are not available right now. "
                 "Ask your administrator to check the configuration."
