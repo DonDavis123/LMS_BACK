@@ -13,6 +13,9 @@ from src.modules.shared.infrastructure.caching import count_cache
 from src.modules.shared.infrastructure.persistence.datetime_filters import (
     apply_datetime_filter,
 )
+from src.modules.shared.infrastructure.persistence.phone_search import (
+    filter_by_search,
+)
 from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
@@ -138,10 +141,13 @@ class DjangoAccountRepository(AccountRepository):
         )
 
         if query.search:
-            queryset = queryset.filter(
+            queryset = filter_by_search(
+                queryset,
+                query.search,
                 Q(account_name__icontains=query.search)
                 | Q(website__icontains=query.search)
-                | Q(phone__icontains=query.search)
+                | Q(phone__icontains=query.search),
+                ("phone",),
             )
         queryset = self._apply_filters(queryset, query.filters)
         # Every condition that narrows the queryset above is part of the cache key.

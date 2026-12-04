@@ -12,6 +12,9 @@ from src.modules.contacts.infrastructure.persistence.django_contact_model import
 )
 from src.modules.shared.application.dto.list_query import FilterCondition, ListQuery, PaginatedResult
 from src.modules.shared.infrastructure.caching import count_cache
+from src.modules.shared.infrastructure.persistence.phone_search import (
+    filter_by_search,
+)
 from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
@@ -224,10 +227,13 @@ class DjangoLeadRepository(LeadRepository):
         )
 
         if query.search:
-            queryset = queryset.filter(
+            queryset = filter_by_search(
+                queryset,
+                query.search,
                 Q(name__icontains=query.search)
                 | Q(email__icontains=query.search)
-                | Q(company_name__icontains=query.search)
+                | Q(company_name__icontains=query.search),
+                ("phone", "mobile_number"),
             )
         queryset = self._apply_filters(queryset, query.filters)
         # Closed leads only show up when the Lead Status filter asks for them.
