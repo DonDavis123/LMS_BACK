@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from django.test import SimpleTestCase
 
 from src.modules.leads.domain.services.lead_attention_policy import (
+    DEFAULT_EXCLUDED_STATUSES,
     LeadAttentionInput,
     compute_next_action_due_at,
 )
@@ -20,14 +21,15 @@ def make(**overrides) -> LeadAttentionInput:
         is_converted=False,
         open_task_due_dates=(),
         pending_call_times=(),
-        has_completed_action=False,
+        last_action_at=None,
     )
     values.update(overrides)
     return LeadAttentionInput(**values)
 
 
-def compute(data):
-    return compute_next_action_due_at(data, tz=TZ)
+def compute(data, **kwargs):
+    kwargs.setdefault("excluded_statuses", DEFAULT_EXCLUDED_STATUSES)
+    return compute_next_action_due_at(data, tz=TZ, **kwargs)
 
 
 class LeadAttentionPolicyTests(SimpleTestCase):
@@ -39,8 +41,18 @@ class LeadAttentionPolicyTests(SimpleTestCase):
         for status in ("  junk lead ", "LOST LEAD", "nOt QuAlIfIeD", "\tClosed\n"):
             self.assertIsNone(compute(make(lead_status=status)), status)
 
+    def test_company_defined_excluded_status(self):
+        data = make(lead_status=" On Hold ")
+        self.assertIsNone(compute(data, excluded_statuses=frozenset({"on hold"})))
+        self.assertIsNotNone(compute(data, excluded_statuses=frozenset()))
+
     def test_untouched_lead_uses_created_plus_default(self):
         self.assertEqual(compute(make()), CREATED + timedelta(hours=24))
+
+    def test_custom_no_action_hours(self):
+        self.assertEqual(
+            compute(make(), no_action_hours=48), CREATED + timedelta(hours=48)
+        )
 
     def test_task_only(self):
         result = compute(make(open_task_due_dates=[date(2026, 1, 12)]))
@@ -62,17 +74,26 @@ class LeadAttentionPolicyTests(SimpleTestCase):
         )
         self.assertEqual(compute(data), datetime(2026, 2, 2, 9, 0, tzinfo=TZ))
 
-    def test_completed_action_only_gives_none(self):
-        self.assertIsNone(compute(make(has_completed_action=True)))
+    def test_action_only_with_stale_off_gives_none(self):
+        last = datetime(2026, 1, 11, 8, 0, tzinfo=dt_tz.utc)
+        self.assertIsNone(compute(make(last_action_at=last)))
 
-    def test_pending_work_beats_completed_action(self):
+    def test_action_only_with_stale_days(self):
+        last = datetime(2026, 1, 11, 8, 0, tzinfo=dt_tz.utc)
+        self.assertEqual(
+            compute(make(last_action_at=last), stale_days=7), last + timedelta(days=7)
+        )
+
+    def test_pending_work_beats_last_action(self):
+        last = datetime(2026, 1, 11, 8, 0, tzinfo=dt_tz.utc)
         result = compute(
-            make(has_completed_action=True, open_task_due_dates=[date(2026, 1, 12)])
+            make(last_action_at=last, open_task_due_dates=[date(2026, 1, 12)]),
+            stale_days=1,
         )
         self.assertEqual(result, datetime(2026, 1, 13, 9, 0, tzinfo=TZ))
 
     def test_dateless_task_is_ignored(self):
-        # The caller drops tasks without a due date; None entries are skipped too.
+        # The repository drops tasks without a due date; None entries are skipped too.
         self.assertEqual(
             compute(make(open_task_due_dates=[None])), CREATED + timedelta(hours=24)
         )

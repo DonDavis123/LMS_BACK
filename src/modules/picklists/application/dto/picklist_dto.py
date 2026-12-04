@@ -12,6 +12,7 @@ class PicklistOptionDTO:
     # Only filled in for the admin (include_inactive) view.
     usage_count: int | None = None
     color: str = ""
+    stops_inactivity_alerts: bool = False
 
 
 @dataclass(frozen=True)

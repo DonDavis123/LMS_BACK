@@ -9,6 +9,7 @@ from src.modules.picklists.domain.entities.picklist_option import (
     PicklistOption,
     normalize_option_color,
     normalize_option_value,
+    normalize_stops_inactivity_alerts,
 )
 
 
@@ -17,11 +18,19 @@ class CreatePicklistOptionUseCase:
         self.picklist_repository = picklist_repository
 
     def execute(
-        self, module: str, field: str, value: str, color: str | None = None
+        self,
+        module: str,
+        field: str,
+        value: str,
+        color: str | None = None,
+        stops_inactivity_alerts: bool | None = None,
     ) -> PicklistOption:
         definition = get_picklist_field(module, field)
         text = normalize_option_value(value, definition)
         chosen_color = normalize_option_color(color)
+        stops = normalize_stops_inactivity_alerts(
+            stops_inactivity_alerts, module, field
+        )
 
         self.picklist_repository.ensure_defaults(module)
 
@@ -40,5 +49,6 @@ class CreatePicklistOptionUseCase:
             value=text,
             sort_order=self.picklist_repository.next_sort_order(module, field),
             color=chosen_color,
+            stops_inactivity_alerts=stops,
         )
         return self.picklist_repository.save(option)

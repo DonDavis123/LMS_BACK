@@ -3,24 +3,41 @@ from datetime import datetime
 from typing import Iterable, Sequence
 from uuid import UUID
 
-from django.conf import settings
-from django.db.models import F, Q
+from django.db.models import F, Max, Q
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 from src.modules.calls.domain.enums.call_status import CallStatus
 from src.modules.calls.infrastructure.persistence.models import DjangoCallModel
+from src.modules.companies.infrastructure.persistence.django_company_model import (
+    DjangoCompanyModel,
+)
 from src.modules.leads.application.dto.lead_attention import DueLead
 from src.modules.leads.application.interfaces.lead_attention_repository import (
     LeadAttentionRepository,
 )
 from src.modules.leads.domain.services.lead_attention_policy import (
+    DEFAULT_EXCLUDED_STATUSES,
+    DEFAULT_NO_ACTION_HOURS,
     LeadAttentionInput,
     compute_next_action_due_at,
 )
+from src.modules.picklists.infrastructure.persistence.django_picklist_option_model import (
+    DjangoPicklistOptionModel,
+)
 from src.modules.tasks.domain.enums.task_status import TaskStatus
 from src.modules.tasks.infrastructure.persistence.models import DjangoTaskModel
+from src.modules.timeline.domain.enums.timeline_event_type import TimelineEventType
+from src.modules.timeline.infrastructure.persistence.models import TimelineEventTarget
 
 from .django_lead_model import DjangoLeadModel
+
+# Timeline events that count as an action on a lead. LEAD_UPDATED only counts
+# when the edit included the status (see _last_timeline_actions).
+_ACTION_EVENT_TYPES = [
+    TimelineEventType.EMAIL_COMPOSED.value,
+    TimelineEventType.LEAD_STATUS_CHANGED.value,
+]
 
 
 class DjangoLeadAttentionRepository(LeadAttentionRepository):
@@ -31,15 +48,56 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
             raise ValueError("company_id is required.")
         self._company_id = company_id
 
-    def recompute(self, lead_ids: Iterable[UUID]) -> int:
+    # ------------------------------------------------------------ settings
+
+    def _load_settings(self) -> tuple[int, int | None, frozenset[str]]:
+        """Company alert settings and the statuses that stop alerts."""
+        company = (
+            DjangoCompanyModel.objects.filter(pk=self._company_id)
+            .values("lead_no_action_hours", "lead_stale_days")
+            .first()
+        )
+        no_action_hours = DEFAULT_NO_ACTION_HOURS
+        stale_days = None
+        if company is not None:
+            no_action_hours = company["lead_no_action_hours"]
+            stale_days = company["lead_stale_days"]
+
+        # Inactive options count too: a lead may still carry an old status.
+        options = list(
+            DjangoPicklistOptionModel.objects.filter(
+                company_id=self._company_id, module="leads", field="lead_status"
+            ).values_list("value", "stops_inactivity_alerts")
+        )
+        if not options:
+            # Not seeded yet: fall back to the built-in list. If rows exist
+            # but none is flagged, nothing is excluded.
+            excluded = DEFAULT_EXCLUDED_STATUSES
+        else:
+            excluded = frozenset(
+                value.strip().casefold() for value, flag in options if flag
+            )
+        return no_action_hours, stale_days, excluded
+
+    # ------------------------------------------------------------ recompute
+
+    def recompute(self, lead_ids: Iterable[UUID]) -> list[UUID]:
         ids = list(dict.fromkeys(lead_ids))
-        changed = 0
+        if not ids:
+            return []
+        settings_ = self._load_settings()
+        changed: list[UUID] = []
         for start in range(0, len(ids), self.CHUNK_SIZE):
-            changed += self._recompute_chunk(ids[start : start + self.CHUNK_SIZE])
+            changed += self._recompute_chunk(
+                ids[start : start + self.CHUNK_SIZE], settings_
+            )
         return changed
 
-    def _recompute_chunk(self, ids: list[UUID]) -> int:
-        # Exactly 3 queries per chunk: leads, tasks, calls.
+    def _recompute_chunk(
+        self, ids: list[UUID], settings_: tuple[int, int | None, frozenset[str]]
+    ) -> list[UUID]:
+        no_action_hours, stale_days, excluded = settings_
+        # At most 5 queries per chunk: leads, tasks, calls, timeline (+ updates).
         leads = list(
             DjangoLeadModel.objects.filter(company_id=self._company_id, pk__in=ids)
             .values(
@@ -52,32 +110,40 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
             )
         )
         if not leads:
-            return 0
+            return []
 
         open_tasks: dict[UUID, list] = defaultdict(list)
-        done_tasks: set[UUID] = set()
-        for lead_id, due_date, status in DjangoTaskModel.objects.filter(
+        last_action: dict[UUID, datetime] = {}
+
+        def note_action(lead_id: UUID, when: datetime | None) -> None:
+            if when is not None and (
+                lead_id not in last_action or when > last_action[lead_id]
+            ):
+                last_action[lead_id] = when
+
+        for lead_id, due_date, status, updated_at in DjangoTaskModel.objects.filter(
             company_id=self._company_id, lead_id__in=ids, is_deleted=False
-        ).values_list("lead_id", "due_date", "status"):
+        ).values_list("lead_id", "due_date", "status", "updated_at"):
             if status == TaskStatus.COMPLETED.value:
-                done_tasks.add(lead_id)
+                note_action(lead_id, updated_at)
             elif due_date is not None:
                 open_tasks[lead_id].append(due_date)
 
         pending_calls: dict[UUID, list] = defaultdict(list)
-        done_calls: set[UUID] = set()
         pending_statuses = {CallStatus.PLANNED.value, CallStatus.MISSED.value}
         for lead_id, start_time, status in DjangoCallModel.objects.filter(
             company_id=self._company_id, lead_id__in=ids, is_deleted=False
         ).values_list("lead_id", "call_start_time", "status"):
             if status == CallStatus.COMPLETED.value:
-                done_calls.add(lead_id)
+                note_action(lead_id, start_time)
             elif status in pending_statuses:
                 pending_calls[lead_id].append(start_time)
 
+        for lead_id, when in self._last_timeline_actions(ids).items():
+            note_action(lead_id, when)
+
         tz = timezone.get_current_timezone()
-        default_hours = getattr(settings, "LEAD_NO_ACTION_DEFAULT_HOURS", 24)
-        changed = 0
+        changed: list[UUID] = []
         for row in leads:
             lead_id = row["id"]
             due_at = compute_next_action_due_at(
@@ -88,40 +154,74 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
                     is_converted=row["is_converted"],
                     open_task_due_dates=open_tasks.get(lead_id, ()),
                     pending_call_times=pending_calls.get(lead_id, ()),
-                    has_completed_action=lead_id in done_tasks or lead_id in done_calls,
+                    last_action_at=last_action.get(lead_id),
                 ),
                 tz=tz,
-                default_hours=default_hours,
+                excluded_statuses=excluded,
+                no_action_hours=no_action_hours,
+                stale_days=stale_days,
             )
             if due_at == row["next_action_due_at"]:
                 continue
             # .update(), never .save(): no signal, so no recompute loop.
             # next_action_notified_for is left alone so a changed deadline
             # re-arms the alert by comparison.
-            changed += DjangoLeadModel.objects.filter(
+            if DjangoLeadModel.objects.filter(
                 pk=lead_id, company_id=self._company_id
-            ).update(next_action_due_at=due_at)
+            ).update(next_action_due_at=due_at):
+                changed.append(lead_id)
         return changed
 
-    def recompute_all(self) -> int:
-        # Open leads, plus leads that still hold a deadline (e.g. just closed)
-        # so that deadline gets cleared.
-        queryset = DjangoLeadModel.objects.filter(company_id=self._company_id).filter(
+    def _last_timeline_actions(self, ids: list[UUID]) -> dict[UUID, datetime]:
+        rows = (
+            TimelineEventTarget.objects.filter(
+                entity_type="LEAD",
+                entity_id__in=ids,
+                is_deleted=False,
+                event__is_deleted=False,
+                event__company_id=self._company_id,
+            )
+            .filter(
+                Q(event__event_type__in=_ACTION_EVENT_TYPES)
+                # A status edit combined with other fields is logged as a
+                # LEAD_UPDATED whose metadata lists the changed fields.
+                | Q(
+                    event__event_type=TimelineEventType.LEAD_UPDATED.value,
+                    event__metadata__changes__has_key="lead_status",
+                )
+            )
+            .values("entity_id")
+            .annotate(last=Max("event__created_at"))
+        )
+        return {row["entity_id"]: row["last"] for row in rows}
+
+    def _scope_queryset(self):
+        # Open leads, plus any lead still holding a deadline (so a lead that
+        # just closed or converted has it cleared).
+        return DjangoLeadModel.objects.filter(company_id=self._company_id).filter(
             Q(is_deleted=False, is_converted=False)
             | Q(next_action_due_at__isnull=False)
         )
-        changed = 0
-        chunk: list[UUID] = []
-        for lead_id in queryset.order_by("id").values_list("id", flat=True).iterator(
-            chunk_size=self.CHUNK_SIZE
-        ):
-            chunk.append(lead_id)
-            if len(chunk) >= self.CHUNK_SIZE:
-                changed += self.recompute(chunk)
-                chunk = []
-        if chunk:
-            changed += self.recompute(chunk)
-        return changed
+
+    def _recompute_queryset(self, queryset) -> list[UUID]:
+        ids = list(queryset.order_by("id").values_list("id", flat=True))
+        return self.recompute(ids)
+
+    def recompute_all(self) -> list[UUID]:
+        return self._recompute_queryset(self._scope_queryset())
+
+    def recompute_for_statuses(self, statuses: Sequence[str]) -> list[UUID]:
+        wanted = [status.strip().casefold() for status in statuses if status]
+        if not wanted:
+            return []
+        queryset = (
+            self._scope_queryset()
+            .annotate(status_key=Lower(Trim("lead_status")))
+            .filter(status_key__in=wanted)
+        )
+        return self._recompute_queryset(queryset)
+
+    # ----------------------------------------------------------------- alerts
 
     def get_due(self, as_of: datetime, limit: int = 500) -> list[DueLead]:
         rows = (
@@ -158,7 +258,12 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
             ).update(next_action_notified_for=due_at)
         return updated
 
-    def mark_overdue_as_notified(self, as_of: datetime) -> int:
-        return DjangoLeadModel.objects.filter(
+    def mark_overdue_as_notified(
+        self, as_of: datetime, lead_ids: Iterable[UUID] | None = None
+    ) -> int:
+        queryset = DjangoLeadModel.objects.filter(
             company_id=self._company_id, next_action_due_at__lte=as_of
-        ).update(next_action_notified_for=F("next_action_due_at"))
+        )
+        if lead_ids is not None:
+            queryset = queryset.filter(pk__in=list(lead_ids))
+        return queryset.update(next_action_notified_for=F("next_action_due_at"))

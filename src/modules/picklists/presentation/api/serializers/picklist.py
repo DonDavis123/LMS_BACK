@@ -9,6 +9,7 @@ class PicklistOptionSerializer(serializers.Serializer):
     is_system = serializers.BooleanField()
     # Palette key, or "" when no colour has been chosen.
     color = serializers.CharField(allow_blank=True)
+    stops_inactivity_alerts = serializers.BooleanField(default=False)
     # Present only in the admin view (include_inactive=true).
     usage_count = serializers.IntegerField(allow_null=True)
 
@@ -25,17 +26,20 @@ class CreatePicklistOptionSerializer(serializers.Serializer):
     value = serializers.CharField(trim_whitespace=False)
     # Palette key; whether it is a known colour is checked in the domain.
     color = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    # Only used for leads / lead_status; ignored for any other field.
+    stops_inactivity_alerts = serializers.BooleanField(required=False)
 
 
 class UpdatePicklistOptionSerializer(serializers.Serializer):
     value = serializers.CharField(required=False, trim_whitespace=False)
     is_active = serializers.BooleanField(required=False)
     color = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    stops_inactivity_alerts = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
         if not attrs:
             raise serializers.ValidationError(
-                "Provide a new value, color and/or is_active."
+                "Provide a new value, color, is_active and/or stops_inactivity_alerts."
             )
         return attrs
 

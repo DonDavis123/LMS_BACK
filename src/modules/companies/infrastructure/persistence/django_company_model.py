@@ -60,6 +60,14 @@ class DjangoCompanyModel(models.Model):
         related_name="+",
     )
 
+    # Lead "no action" alert settings (see the leads attention policy).
+    # Hours after creation before an untouched lead alerts its owner.
+    lead_no_action_hours = models.PositiveIntegerField(default=24)
+
+    # Days of inactivity after the last action before a lead alerts again;
+    # null = stale alerts are off.
+    lead_stale_days = models.PositiveIntegerField(null=True, blank=True)
+
     created_at = models.DateTimeField(
         auto_now_add=True,
     )

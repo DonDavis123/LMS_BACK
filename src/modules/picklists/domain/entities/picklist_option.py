@@ -5,6 +5,24 @@ from uuid import UUID, uuid4
 from .picklist_catalog import PICKLIST_COLORS, PicklistField
 
 
+# Where the "stops inactivity alerts" flag applies; elsewhere it is ignored.
+INACTIVITY_MODULE = "leads"
+INACTIVITY_FIELD = "lead_status"
+# Seeded as flagged (compared case-insensitively).
+DEFAULT_STOPPING_STATUSES = ("Junk Lead", "Lost Lead", "Not Qualified", "Closed")
+
+
+def normalize_stops_inactivity_alerts(raw: object, module: str, field: str) -> bool:
+    """Validate the flag; it is stored as False outside leads / lead_status."""
+    if raw is None:
+        return False
+    if not isinstance(raw, bool):
+        raise ValueError("stops_inactivity_alerts must be true or false.")
+    if (module, field) != (INACTIVITY_MODULE, INACTIVITY_FIELD):
+        return False
+    return raw
+
+
 def normalize_option_value(raw: object, definition: PicklistField) -> str:
     """Validate and clean text typed by an admin for an option."""
     if not isinstance(raw, str):
@@ -50,6 +68,7 @@ class PicklistOption:
     created_at: datetime
     updated_at: datetime
     color: str = ""
+    stops_inactivity_alerts: bool = False
 
     @classmethod
     def create(
@@ -60,6 +79,7 @@ class PicklistOption:
         sort_order: int,
         is_system: bool = False,
         color: str = "",
+        stops_inactivity_alerts: bool = False,
     ) -> "PicklistOption":
         now = datetime.now(timezone.utc)
         return cls(
@@ -73,6 +93,7 @@ class PicklistOption:
             created_at=now,
             updated_at=now,
             color=color,
+            stops_inactivity_alerts=stops_inactivity_alerts,
         )
 
     def _ensure_editable(self) -> None:
@@ -88,6 +109,10 @@ class PicklistOption:
     def set_color(self, new_color: str) -> None:
         self._ensure_editable()
         self.color = new_color
+
+    def set_stops_inactivity_alerts(self, flag: bool) -> None:
+        self._ensure_editable()
+        self.stops_inactivity_alerts = flag
 
     def deactivate(self) -> None:
         self._ensure_editable()

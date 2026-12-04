@@ -60,6 +60,7 @@ class GetPicklistsUseCase:
                             is_active=option.is_active,
                             is_system=option.is_system,
                             color=option.color,
+                            stops_inactivity_alerts=option.stops_inactivity_alerts,
                             usage_count=(
                                 usage.get(option.value, 0) if include_inactive else None
                             ),

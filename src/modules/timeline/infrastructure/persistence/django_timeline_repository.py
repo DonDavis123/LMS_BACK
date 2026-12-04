@@ -4,6 +4,7 @@ from uuid import UUID
 from django.db import transaction
 from django.db.models import Prefetch
 
+from src.modules.timeline.infrastructure.signals import timeline_event_recorded
 from src.modules.accounts.infrastructure.persistence.django_account_model import DjangoAccountModel
 from src.modules.calls.infrastructure.persistence.models.django_call_model import DjangoCallModel
 from src.modules.contacts.infrastructure.persistence.django_contact_model import DjangoContactModel
@@ -65,6 +66,13 @@ class DjangoTimelineRepository(TimelineRepository):
                 )
                 for entity_type, entity_id in targets
             ])
+            # Inside the atomic block: listeners see the committed-to-be rows.
+            timeline_event_recorded.send(
+                sender=self.__class__,
+                event_type=event_type,
+                company_id=self._company_id,
+                targets=targets,
+            )
 
     def count_by_actor_id(self, actor_id: UUID) -> int:
         return self._base_queryset().filter(

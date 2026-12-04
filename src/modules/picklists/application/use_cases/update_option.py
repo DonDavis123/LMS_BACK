@@ -11,6 +11,7 @@ from src.modules.picklists.domain.entities.picklist_option import (
     PicklistOption,
     normalize_option_color,
     normalize_option_value,
+    normalize_stops_inactivity_alerts,
 )
 from src.modules.shared.application.interfaces.transaction_manager import (
     TransactionManager,
@@ -38,6 +39,7 @@ class UpdatePicklistOptionUseCase:
         value: str | object = _UNSET,
         is_active: bool | object = _UNSET,
         color: str | None | object = _UNSET,
+        stops_inactivity_alerts: bool | object = _UNSET,
     ) -> PicklistOption:
         option = self.picklist_repository.get_by_id(option_id)
         if option is None:
@@ -62,6 +64,13 @@ class UpdatePicklistOptionUseCase:
             new_color = normalize_option_color(color)
             if new_color != option.color:
                 option.set_color(new_color)
+
+        if stops_inactivity_alerts is not _UNSET:
+            new_flag = normalize_stops_inactivity_alerts(
+                stops_inactivity_alerts, option.module, option.field
+            )
+            if new_flag != option.stops_inactivity_alerts:
+                option.set_stops_inactivity_alerts(new_flag)
 
         if is_active is not _UNSET:
             if is_active:

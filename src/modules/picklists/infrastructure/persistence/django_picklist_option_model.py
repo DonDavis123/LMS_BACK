@@ -29,6 +29,10 @@ class DjangoPicklistOptionModel(models.Model):
     # Empty means "no colour chosen" and the screens fall back to their default.
     color = models.CharField(max_length=20, blank=True, default="")
 
+    # Only meaningful for leads / lead_status: a lead in this status never
+    # raises a "no action" alert. Lives on the option, so renaming keeps it.
+    stops_inactivity_alerts = models.BooleanField(default=False)
+
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     is_system = models.BooleanField(default=False)

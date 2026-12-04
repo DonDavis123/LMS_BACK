@@ -6,6 +6,11 @@ from django.db.models.functions import Lower
 from src.modules.picklists.application.interfaces.picklist_repository import (
     PicklistRepository,
 )
+from src.modules.picklists.domain.entities.picklist_option import (
+    DEFAULT_STOPPING_STATUSES,
+    INACTIVITY_FIELD,
+    INACTIVITY_MODULE,
+)
 from src.modules.picklists.domain.entities.picklist_catalog import (
     SYSTEM_VALUE,
     get_module_fields,
@@ -29,6 +34,7 @@ class DjangoPicklistRepository(PicklistRepository):
     # ------------------------------------------------------------------ seed
 
     def ensure_defaults(self, module: str) -> None:
+        stopping = {name.casefold() for name in DEFAULT_STOPPING_STATUSES}
         for definition in get_module_fields(module):
             exists = self._queryset().filter(
                 module=module, field=definition.key
@@ -46,6 +52,11 @@ class DjangoPicklistRepository(PicklistRepository):
                         sort_order=position,
                         is_active=True,
                         is_system=(value == SYSTEM_VALUE),
+                        stops_inactivity_alerts=(
+                            module == INACTIVITY_MODULE
+                            and definition.key == INACTIVITY_FIELD
+                            and value.casefold() in stopping
+                        ),
                     )
                     for position, value in enumerate(definition.default_values)
                 ],
@@ -102,6 +113,7 @@ class DjangoPicklistRepository(PicklistRepository):
                 "is_active": option.is_active,
                 "is_system": option.is_system,
                 "color": option.color,
+                "stops_inactivity_alerts": option.stops_inactivity_alerts,
             },
         )
         return self._to_domain(model)
@@ -138,4 +150,5 @@ class DjangoPicklistRepository(PicklistRepository):
             created_at=model.created_at,
             updated_at=model.updated_at,
             color=model.color,
+            stops_inactivity_alerts=model.stops_inactivity_alerts,
         )

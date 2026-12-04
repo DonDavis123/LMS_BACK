@@ -9,9 +9,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Sequence
 
-# Statuses where chasing the lead no longer makes sense. Compared after
-# strip + casefold because statuses are company-defined free text.
-EXCLUDED_STATUSES = frozenset({"junk lead", "lost lead", "not qualified", "closed"})
+DEFAULT_NO_ACTION_HOURS = 24
+# Fallback only, for a company whose Lead Status options are not seeded yet.
+# Normally the excluded statuses come from the picklist flag
+# ``stops_inactivity_alerts`` (casefolded).
+DEFAULT_EXCLUDED_STATUSES = frozenset(
+    {"junk lead", "lost lead", "not qualified", "closed"}
+)
 
 
 @dataclass(frozen=True)
@@ -21,25 +25,27 @@ class LeadAttentionInput:
     is_deleted: bool
     is_converted: bool
     # Due dates of open (not Completed), non-deleted tasks. Tasks without a
-    # due date are filtered out by the caller: they give no deadline.
+    # due date are ignored: they give no deadline.
     open_task_due_dates: Sequence[date]
     # Start times of non-deleted calls that are Planned or Missed.
     pending_call_times: Sequence[datetime]
-    # Any Completed call or Completed task.
-    has_completed_action: bool
+    # Latest action on the lead (completed call / task, email, status change).
+    last_action_at: datetime | None
 
 
 def compute_next_action_due_at(
     data: LeadAttentionInput,
     *,
     tz: tzinfo,
-    default_hours: int = 24,
+    excluded_statuses: frozenset[str],
+    no_action_hours: int = DEFAULT_NO_ACTION_HOURS,
+    stale_days: int | None = None,
     task_notify_hour: int = 9,
 ) -> datetime | None:
     if data.is_deleted or data.is_converted:
         return None
     status = (data.lead_status or "").strip().casefold()
-    if status in EXCLUDED_STATUSES:
+    if status in excluded_statuses:
         return None
 
     candidates: list[datetime] = []
@@ -61,6 +67,9 @@ def compute_next_action_due_at(
         # The longest date wins: the owner is not nagged while a later
         # follow-up is still planned.
         return max(candidates)
-    if data.has_completed_action:
-        return None
-    return data.created_at + timedelta(hours=default_hours)
+    if data.last_action_at is not None:
+        # Stale alerts are optional (off when stale_days is None).
+        if stale_days is None:
+            return None
+        return data.last_action_at + timedelta(days=stale_days)
+    return data.created_at + timedelta(hours=no_action_hours)
