@@ -23,7 +23,12 @@ from src.modules.tasks.infrastructure.persistence.django_task_repository import 
 
 
 def get_dashboard_stats_use_case(ctx: TenantContext) -> GetDashboardStatsUseCase:
-    return GetDashboardStatsUseCase(DjangoDashboardRepository(company_id=ctx.company_id))
+    return GetDashboardStatsUseCase(
+        DjangoDashboardRepository(
+            company_id=ctx.company_id,
+            visible_to_user_id=ctx.visibility_user_id,
+        )
+    )
 
 
 def get_daily_briefing_generator() -> GeminiDailyBriefingGenerator:

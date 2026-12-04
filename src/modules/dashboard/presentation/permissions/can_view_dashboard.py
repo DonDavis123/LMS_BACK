@@ -6,9 +6,11 @@ from src.modules.authentication.application.authorization.lead_permissions impor
 
 
 class CanViewDashboard(BasePermission):
-    """The dashboard shows company-wide lead numbers: same rule as the leads list."""
+    """Same rule as the leads list: admins see company-wide numbers, a
+    Relationship Manager sees the dashboard narrowed to their own records
+    (the repository is built with ``visible_to_user_id``)."""
 
     message = "You do not have permission to view leads."
 
     def has_permission(self, request, view):
-        return LeadPermissions.can_view_all_leads(request.user)
+        return LeadPermissions.can_view_leads(request.user)

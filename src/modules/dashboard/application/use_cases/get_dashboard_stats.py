@@ -69,4 +69,5 @@ class GetDashboardStatsUseCase:
             by_source=stats.by_source,
             # Every day of the window is present, empty days as 0.
             created_per_day=[(day, stats.created_per_day.get(day, 0)) for day in window.days],
+            deals=stats.deals,
         )

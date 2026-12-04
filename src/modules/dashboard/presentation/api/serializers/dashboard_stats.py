@@ -34,12 +34,20 @@ class DashboardLeadsSerializer(serializers.Serializer):
     created_per_day = DailyCountSerializer(many=True)
 
 
+class DashboardDealsSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    new_in_range = serializers.IntegerField()
+    new_previous_range = serializers.IntegerField()
+    won = serializers.IntegerField()
+
+
 class DashboardStatsSerializer(serializers.Serializer):
     """Serializes a ``DashboardStatsDTO`` into the response body."""
 
     range_days = serializers.IntegerField()
     generated_at = serializers.DateTimeField()
     leads = serializers.SerializerMethodField()
+    deals = serializers.SerializerMethodField()
     is_sampled = serializers.SerializerMethodField()
     is_partial = serializers.SerializerMethodField()
 
@@ -53,6 +61,16 @@ class DashboardStatsSerializer(serializers.Serializer):
                 "by_status": [{"status": v, "count": c} for v, c in stats.by_status],
                 "by_source": [{"source": v, "count": c} for v, c in stats.by_source],
                 "created_per_day": [{"date": d, "count": c} for d, c in stats.created_per_day],
+            }
+        ).data
+
+    def get_deals(self, stats):
+        return DashboardDealsSerializer(
+            {
+                "total": stats.deals.total,
+                "new_in_range": stats.deals.new_in_range,
+                "new_previous_range": stats.deals.new_previous_range,
+                "won": stats.deals.won,
             }
         ).data
 

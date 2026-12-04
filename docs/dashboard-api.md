@@ -7,7 +7,12 @@ replaces them.
 
 ## `GET /api/dashboard/stats/`
 
-Auth: JWT, company user, same permission as the leads list (admin / superadmin).
+Auth: JWT, company user, same permission as the leads list (admin / superadmin /
+Relationship Manager).
+
+Scope: admins and superadmins get company-wide numbers. A Relationship Manager
+gets the same response limited to the leads they own and to the deals they own
+or that were created from one of their leads.
 
 | Query param | Default | Notes |
 |---|---|---|
@@ -31,6 +36,12 @@ Response `200`:
     "by_source": [{ "source": "Cold Call", "count": 2 }],
     "created_per_day": [{ "date": "2026-09-17", "count": 0 }]
   },
+  "deals": {
+    "total": 4,
+    "new_in_range": 2,
+    "new_previous_range": 1,
+    "won": 1
+  },
   "is_sampled": false,
   "is_partial": false
 }
@@ -41,9 +52,10 @@ Response `200`:
 - `new_previous_range`: the same-length window immediately before it.
 - `created_per_day` always contains every day of the window (empty days are `0`).
 - `converted`: converted, non-deleted leads.
+- `deals`: non-deleted deals (all of the company, or for a Relationship Manager the ones they own or created from their leads). `new_in_range` / `new_previous_range` use the same windows as the leads; `won` is all-time.
 - `400` for a bad `range` or unknown `tz`; `401/403` as for the leads list.
 
-Cost: 4 aggregate queries, no row transfer. Backed by the index
+Cost: 5 aggregate queries, no row transfer. Backed by the index
 `leads_dashboard_idx (company, is_deleted, is_converted, created_at)` — run
 `python manage.py migrate` (migration `leads/0007_leads_dashboard_idx`).
 
