@@ -3,6 +3,7 @@
 A restricted user sees:
 
 * leads they own and contacts they own;
+* every company (account) of their company, read-only;
 * deals they own or created, or that are linked to one of their leads,
   contacts or accounts (the accounts they own, or that one of their
   contacts belongs to);
@@ -125,6 +126,15 @@ def meeting_visibility(company_id: UUID, user_id: UUID) -> Q:
         | Q(id__in=related_meeting_ids)
         | Q(id__in=participant_meeting_ids)
     )
+
+
+def account_visibility(company_id: UUID, user_id: UUID) -> Q:
+    """Companies (accounts) are visible to a restricted user in full.
+
+    Only what hangs off a company (its contacts, tasks, calls, deals) is
+    narrowed to the user's own records.
+    """
+    return Q()
 
 
 def deal_visibility(company_id: UUID, user_id: UUID) -> Q:

@@ -26,9 +26,11 @@ OWNER_ROLES = (
 )
 
 # Roles that only see their own slice of the data: the leads and contacts
-# they own, and the tasks, meetings and calls that belong to them or to those
-# leads / contacts. Everything else in the CRM (companies, deals, dashboard,
-# exports, imports, administration, the team calendar) is closed to them.
+# they own, the tasks, meetings and calls that belong to them or to those
+# leads / contacts, and the deals they own or that are linked to those leads,
+# contacts or to their accounts (read-only). They can also view every company
+# (read-only) and convert their own leads. Everything else in the CRM
+# (exports, imports, administration, the team calendar) is closed to them.
 RESTRICTED_ROLES = (
     UserRole.RELATIONSHIP_MANAGER,
 )

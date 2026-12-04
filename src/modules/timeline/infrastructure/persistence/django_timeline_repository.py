@@ -12,6 +12,7 @@ from src.modules.leads.infrastructure.persistence.django_lead_model import Djang
 from src.modules.meetings.infrastructure.persistence.models.django_meeting_model import DjangoMeetingModel
 from src.modules.tasks.infrastructure.persistence.models.django_task_model import DjangoTaskModel
 from src.modules.shared.infrastructure.persistence.record_visibility import (
+    account_visibility,
     call_visibility,
     contact_visibility,
     deal_visibility,
@@ -233,13 +234,14 @@ class DjangoTimelineRepository(TimelineRepository):
             visibility = {
                 "LEAD": lead_visibility,
                 "CONTACT": contact_visibility,
+                "ACCOUNT": account_visibility,
                 "TASK": task_visibility,
                 "MEETING": meeting_visibility,
                 "CALL": call_visibility,
                 "DEAL": deal_visibility,
             }.get(entity_type)
             if visibility is None:
-                # Companies are closed to restricted roles.
+                # Unknown entity types are closed to restricted roles.
                 return False
             queryset = queryset.filter(visibility(self._company_id, self._visible_to_user_id))
         return queryset.exists()

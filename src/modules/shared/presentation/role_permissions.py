@@ -7,8 +7,7 @@ class IsNotRestrictedRole(BasePermission):
     """Closes an endpoint to restricted roles (Relationship Manager).
 
     Used on the parts of the CRM a Relationship Manager has no access to:
-    companies (accounts), deals, exports, mail recipient lookups of
-    companies, lead conversion, picklist management and so on. Combine it
+    exports, picklist management and so on. Combine it
     with ``IsAuthenticated`` and ``IsCompanyUser``.
     """
 
