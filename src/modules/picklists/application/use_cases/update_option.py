@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from uuid import UUID
 
 from src.modules.picklists.application.interfaces.picklist_repository import (
@@ -28,7 +29,9 @@ class UpdatePicklistOptionUseCase:
         picklist_repository: PicklistRepository,
         usage_gateway: PicklistUsageGateway,
         transaction_manager: TransactionManager,
+        on_alert_flag_changed: Callable[[str], None] | None = None,
     ):
+        self.on_alert_flag_changed = on_alert_flag_changed
         self.picklist_repository = picklist_repository
         self.usage_gateway = usage_gateway
         self.transaction_manager = transaction_manager
@@ -47,6 +50,7 @@ class UpdatePicklistOptionUseCase:
 
         definition = get_picklist_field(option.module, option.field)
         old_value = option.value
+        flag_changed = False
 
         if value is not _UNSET:
             new_value = normalize_option_value(value, definition)
@@ -71,6 +75,7 @@ class UpdatePicklistOptionUseCase:
             )
             if new_flag != option.stops_inactivity_alerts:
                 option.set_stops_inactivity_alerts(new_flag)
+                flag_changed = True
 
         if is_active is not _UNSET:
             if is_active:
@@ -89,4 +94,12 @@ class UpdatePicklistOptionUseCase:
                 )
             return saved
 
-        return self.transaction_manager.execute(apply)
+        saved = self.transaction_manager.execute(apply)
+        if (
+            flag_changed
+            and self.on_alert_flag_changed is not None
+            and option.module == "leads"
+            and option.field == "lead_status"
+        ):
+            self.on_alert_flag_changed(saved.value)
+        return saved

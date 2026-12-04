@@ -14,6 +14,9 @@ from src.modules.calls.infrastructure.persistence.django_call_repository import 
 from src.modules.companies.infrastructure.persistence.active_companies import (
     get_active_company_ids,
 )
+from src.modules.leads.infrastructure.persistence.django_lead_attention_repository import (
+    DjangoLeadAttentionRepository,
+)
 from src.modules.meetings.infrastructure.persistence.django_meeting_repository import (
     DjangoMeetingRepository,
 )
@@ -109,6 +112,9 @@ class NotificationCronProcessView(APIView):
                         timeline_recorder=DefaultTimelineRecorder(
                             DjangoTimelineRepository(company_id=company_id)
                         ),
+                        lead_attention_repository=DjangoLeadAttentionRepository(
+                            company_id=company_id
+                        ),
                     ).execute(now, timezone.localtime(now))
                     result = result + company_result
                 except Exception:
@@ -145,6 +151,7 @@ class NotificationCronProcessView(APIView):
                 "meeting_reminder_emails_sent": meeting_reminder_emails_sent,
                 "duplicates_skipped": result.duplicates_skipped,
                 "calls_marked_missed": result.calls_marked_missed,
+                "lead_notifications_created": result.lead_notifications_created,
                 "expired_notifications_deleted": result.expired_notifications_deleted,
                 "failures": result.failures,
             },

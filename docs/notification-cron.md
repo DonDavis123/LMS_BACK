@@ -100,3 +100,16 @@ The existing management command continues to use the same application use case.
 - The secret is compared using `hmac.compare_digest`.
 - Secrets and request headers are not logged.
 - Internal exception details are not returned to the caller.
+
+## Lead no-action alerts
+
+Each open lead has a stored deadline (`next_action_due_at`): the latest of its
+planned task/call/meeting date and "last activity + `lead_no_action_hours`"
+(company setting, default 24). When the deadline passes, the lead owner gets a
+`LEAD_NO_ACTION` notification (one per lead, once per deadline). More than 5 due
+leads for one owner collapse into one `LEAD_NO_ACTION_DIGEST`.
+Statuses flagged `stops_inactivity_alerts` (e.g. Closed, Junk Lead) never alert.
+Stale rule: when `lead_stale_days` is set, leads with no activity for that many
+days alert even if a future task is planned. Set it to null to turn this off.
+The cron response gains `lead_notifications_created`.
+Run `python manage.py reconcile_lead_attention --silence-existing` once after deploy.

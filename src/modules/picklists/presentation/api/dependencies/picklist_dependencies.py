@@ -1,3 +1,6 @@
+from src.modules.leads.infrastructure.lead_attention_sync import (
+    sync_lead_attention_for_status,
+)
 from src.modules.picklists.application.use_cases.create_option import (
     CreatePicklistOptionUseCase,
 )
@@ -43,6 +46,9 @@ def get_update_option_use_case(ctx: TenantContext) -> UpdatePicklistOptionUseCas
         DjangoPicklistRepository(company_id=ctx.company_id),
         DjangoPicklistUsageGateway(company_id=ctx.company_id),
         DjangoTransactionManager(),
+        on_alert_flag_changed=lambda status_value: sync_lead_attention_for_status(
+            ctx.company_id, status_value
+        ),
     )
 
 

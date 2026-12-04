@@ -1,6 +1,12 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from src.modules.leads.presentation.api.views.lead_alert_settings import (
+    LeadAlertSettingsView,
+)
+from src.modules.leads.presentation.api.views.lead_attention_cron import (
+    LeadAttentionCronReconcileView,
+)
 from src.modules.notifications.presentation.api.views.notification_cron import (
     NotificationCronProcessView,
 )
@@ -99,6 +105,16 @@ urlpatterns = [
         "api/internal/notifications/process/",
         NotificationCronProcessView.as_view(),
         name="notification-cron-process",
+    ),
+    path(
+        "api/internal/leads/reconcile-attention/",
+        LeadAttentionCronReconcileView.as_view(),
+        name="lead-attention-cron-reconcile",
+    ),
+    path(
+        "api/settings/lead-alerts/",
+        LeadAlertSettingsView.as_view(),
+        name="lead-alert-settings",
     ),
     path(
         "api/internal/whatsapp/sync/",

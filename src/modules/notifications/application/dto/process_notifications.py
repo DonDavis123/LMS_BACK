@@ -11,6 +11,7 @@ class ProcessNotificationsResult:
     expired_notifications_deleted: int = 0
     failures: int = 0
     calls_marked_missed: int = 0
+    lead_notifications_created: int = 0
 
     def __add__(self, other: "ProcessNotificationsResult") -> "ProcessNotificationsResult":
         return ProcessNotificationsResult(
@@ -28,4 +29,7 @@ class ProcessNotificationsResult:
             ),
             failures=self.failures + other.failures,
             calls_marked_missed=self.calls_marked_missed + other.calls_marked_missed,
+            lead_notifications_created=(
+                self.lead_notifications_created + other.lead_notifications_created
+            ),
         )

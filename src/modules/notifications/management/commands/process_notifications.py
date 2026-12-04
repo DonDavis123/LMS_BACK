@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from src.modules.calls.infrastructure.persistence.django_call_repository import DjangoCallRepository
 from src.modules.companies.infrastructure.persistence.active_companies import get_active_company_ids
+from src.modules.leads.infrastructure.persistence.django_lead_attention_repository import DjangoLeadAttentionRepository
 from src.modules.meetings.infrastructure.persistence.django_meeting_repository import DjangoMeetingRepository
 from src.modules.meetings.presentation.api.dependencies.meeting_dependencies import (
     get_send_meeting_participant_reminders_use_case,
@@ -52,6 +53,9 @@ class Command(BaseCommand):
                         timeline_recorder=DefaultTimelineRecorder(
                             DjangoTimelineRepository(company_id=company_id)
                         ),
+                        lead_attention_repository=DjangoLeadAttentionRepository(
+                            company_id=company_id
+                        ),
                     ).execute(now, timezone.localtime(now))
                     result = result + company_result
                 except Exception:
@@ -70,5 +74,6 @@ class Command(BaseCommand):
         self.stdout.write(f"Meeting reminder emails sent: {meeting_reminder_emails_sent}")
         self.stdout.write(f"Duplicates skipped: {result.duplicates_skipped}")
         self.stdout.write(f"Planned calls marked missed: {result.calls_marked_missed}")
+        self.stdout.write(f"Lead no-action notifications created: {result.lead_notifications_created}")
         self.stdout.write(f"Expired notifications deleted: {result.expired_notifications_deleted}")
         self.stdout.write(f"Failures: {result.failures}")

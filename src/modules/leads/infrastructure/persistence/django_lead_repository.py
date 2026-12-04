@@ -4,12 +4,14 @@ from uuid import UUID
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
+from src.modules.calls.infrastructure.persistence.models import DjangoCallModel
 from src.modules.accounts.infrastructure.persistence.django_account_model import (
     DjangoAccountModel,
 )
 from src.modules.contacts.infrastructure.persistence.django_contact_model import (
     DjangoContactModel,
 )
+from src.modules.tasks.infrastructure.persistence.models import DjangoTaskModel
 from src.modules.shared.application.dto.list_query import FilterCondition, ListQuery, PaginatedResult
 from src.modules.shared.infrastructure.caching import count_cache
 from src.modules.shared.infrastructure.persistence.phone_search import (
@@ -70,6 +72,7 @@ class DjangoLeadRepository(LeadRepository):
         "lead_status": SortableField("lead_status", is_text=True),
         "owner": SortableField("owner__name", is_text=True),
         "created_at": SortableField("created_at"),
+        "next_action_due_at": SortableField("next_action_due_at"),
     }
 
     # Columns the lead list reads. Everything else (address, description,
@@ -245,19 +248,24 @@ class DjangoLeadRepository(LeadRepository):
         if hide_closed:
             queryset = queryset.exclude(lead_status__iexact=CLOSED_STATUS)
         # Every condition that narrows the queryset above is part of the cache key.
-        total = count_cache.get_or_count(
-            self._company_id,
-            count_cache.LEADS,
-            count_cache.build_filter_parts(
-                query.search,
-                query.filters,
-                **self._scope_cache_parts(),
-                is_deleted=False,
-                is_converted=False,
-                hide_closed=hide_closed,
-            ),
-            queryset.count,
-        )
+        if any(f.field in {"needs_action", "no_action"} for f in query.filters):
+            # These depend on the clock and on task/call rows that do not bump
+            # the leads cache version, so the count is never cached.
+            total = queryset.count()
+        else:
+            total = count_cache.get_or_count(
+                self._company_id,
+                count_cache.LEADS,
+                count_cache.build_filter_parts(
+                    query.search,
+                    query.filters,
+                    **self._scope_cache_parts(),
+                    is_deleted=False,
+                    is_converted=False,
+                    hide_closed=hide_closed,
+                ),
+                queryset.count,
+            )
         queryset = apply_ordering(queryset, query, self.SORTABLE_FIELDS)
 
         offset = (query.page - 1) * query.page_size
@@ -317,6 +325,8 @@ class DjangoLeadRepository(LeadRepository):
         # resolved through the same matching rules used by the conversion
         # check (see _apply_related_name_filter).
         related_name_fields = {"account_name", "contact_name"}
+        # Virtual fields resolved from the stored deadline / task and call rows.
+        attention_fields = {"needs_action", "no_action"}
 
         for condition in filters:
             field = condition.field
@@ -346,6 +356,10 @@ class DjangoLeadRepository(LeadRepository):
             elif field in boolean_fields:
                 queryset = DjangoLeadRepository._apply_boolean_filter(
                     queryset, boolean_fields[field], operator, value, field
+                )
+            elif field in attention_fields:
+                queryset = DjangoLeadRepository._apply_attention_filter(
+                    queryset, operator, value, field
                 )
             elif field in related_name_fields:
                 queryset = DjangoLeadRepository._apply_related_name_filter(
@@ -560,6 +574,27 @@ class DjangoLeadRepository(LeadRepository):
             lookup = {f"{db_field}__in": values}
             return queryset.filter(**lookup) if operator == "in" else queryset.exclude(**lookup)
         raise ValueError(f"Operator '{operator}' is not supported for relationship field '{field}'.")
+
+    @staticmethod
+    def _apply_attention_filter(queryset, operator, value, field):
+        if operator != "equals" or not isinstance(value, bool):
+            raise ValueError(f"Value for boolean field '{field}' must be true or false.")
+        if field == "needs_action":
+            now = timezone.now()
+            if value:
+                return queryset.filter(next_action_due_at__lte=now)
+            return queryset.filter(
+                Q(next_action_due_at__isnull=True) | Q(next_action_due_at__gt=now)
+            )
+        has_task = Exists(
+            DjangoTaskModel.objects.filter(lead_id=OuterRef("pk"), is_deleted=False)
+        )
+        has_call = Exists(
+            DjangoCallModel.objects.filter(lead_id=OuterRef("pk"), is_deleted=False)
+        )
+        if value:
+            return queryset.filter(~has_task & ~has_call)
+        return queryset.filter(has_task | has_call)
 
     @staticmethod
     def _apply_boolean_filter(queryset, db_field, operator, value, field):

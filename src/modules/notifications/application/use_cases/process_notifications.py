@@ -2,12 +2,14 @@ from datetime import datetime, time, timedelta
 
 from src.modules.calls.application.interfaces.call_repository import CallRepository
 from src.modules.calls.application.use_cases.mark_missed_calls import MarkMissedCallsUseCase
+from src.modules.leads.application.interfaces.lead_attention_repository import LeadAttentionRepository
 from src.modules.meetings.application.interfaces.meeting_repository import MeetingRepository
 from src.modules.notifications.application.dto.create_notification import CreateNotificationDTO
 from src.modules.notifications.application.dto.process_notifications import ProcessNotificationsResult
 from src.modules.notifications.application.interfaces.notification_repository import NotificationRepository
 from src.modules.notifications.application.use_cases.create_notification import CreateNotificationUseCase
 from src.modules.notifications.application.use_cases.delete_expired_notifications import DeleteExpiredNotificationsUseCase
+from src.modules.notifications.application.use_cases.process_lead_no_action import ProcessLeadNoActionUseCase
 from src.modules.notifications.domain.enums.notification_type import NotificationType
 from src.modules.reminders.application.interfaces.reminder_repository import ReminderRepository
 from src.modules.tasks.application.interfaces.task_repository import TaskRepository
@@ -29,6 +31,7 @@ class ProcessNotificationsUseCase:
         transaction_manager: TransactionManager,
         call_repository: CallRepository | None = None,
         timeline_recorder: TimelineRecorder | None = None,
+        lead_attention_repository: LeadAttentionRepository | None = None,
     ):
         self.notification_repository = notification_repository
         self.reminder_repository = reminder_repository
@@ -52,6 +55,16 @@ class ProcessNotificationsUseCase:
         self.mark_missed_calls = (
             MarkMissedCallsUseCase(call_repository, timeline_recorder, transaction_manager)
             if call_repository is not None and timeline_recorder is not None
+            else None
+        )
+        self.process_lead_no_action = (
+            ProcessLeadNoActionUseCase(
+                lead_attention_repository,
+                self.create_notification,
+                user_repository,
+                transaction_manager,
+            )
+            if lead_attention_repository is not None
             else None
         )
 
@@ -173,6 +186,11 @@ class ProcessNotificationsUseCase:
             calls_marked_missed = missed_result.marked
             failures += missed_result.failures
 
+        lead_notifications_created = 0
+        if self.process_lead_no_action is not None:
+            lead_notifications_created, lead_failures = self.process_lead_no_action.execute(now)
+            failures += lead_failures
+
         expired_deleted = self.delete_expired.execute(now)
 
         return ProcessNotificationsResult(
@@ -184,6 +202,7 @@ class ProcessNotificationsUseCase:
             expired_notifications_deleted=expired_deleted,
             failures=failures,
             calls_marked_missed=calls_marked_missed,
+            lead_notifications_created=lead_notifications_created,
         )
 
     @staticmethod

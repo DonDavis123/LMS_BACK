@@ -20,3 +20,5 @@ class LeadResponseDTO:
     updated_at: datetime
     # Read-only: True while the lead has a temporary WhatsApp name.
     name_pending: bool = False
+    # When the lead needs follow-up (read-only, computed by the backend).
+    next_action_due_at: datetime | None = None
