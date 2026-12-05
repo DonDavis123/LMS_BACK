@@ -108,6 +108,13 @@ planned task/call/meeting date and "last activity + `lead_no_action_hours`"
 (company setting, default 24). When the deadline passes, the lead owner gets a
 `LEAD_NO_ACTION` notification (one per lead, once per deadline). More than 5 due
 leads for one owner collapse into one `LEAD_NO_ACTION_DIGEST`.
+A status change can carry a follow-up: `PATCH /api/leads/<id>/update/` accepts
+`status_note` (text, max 1000) and `next_due_date` (ISO date-time, or `YYYY-MM-DD`
+meaning the end of that day) together with `lead_status`. The date becomes a
+deadline candidate (the earliest still wins) and replaces the default
+"no action" deadline. It is cleared by the next status change, and ignored once a
+later completed call/task or an email follows it. Past dates are rejected with 400.
+`GET /api/leads/<id>/` returns `status_follow_up_note` and `status_follow_up_due_at`.
 Statuses flagged `stops_inactivity_alerts` (e.g. Closed, Junk Lead) never alert.
 Stale rule: when `lead_stale_days` is set, leads with no activity for that many
 days alert even if a future task is planned. Set it to null to turn this off.

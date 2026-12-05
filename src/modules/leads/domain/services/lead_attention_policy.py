@@ -31,6 +31,9 @@ class LeadAttentionInput:
     pending_call_times: Sequence[datetime]
     # Latest action on the lead (completed call / task, email, status change).
     last_action_at: datetime | None
+    # Due date chosen with the last status change; None when there is none or
+    # a later call / task / email already satisfied it.
+    status_follow_up_due_at: datetime | None = None
 
 
 def compute_next_action_due_at(
@@ -62,6 +65,10 @@ def compute_next_action_due_at(
         if call_time is None:
             continue
         candidates.append(call_time + timedelta(hours=24))
+
+    if data.status_follow_up_due_at is not None:
+        # The date picked with the status change, used as-is.
+        candidates.append(data.status_follow_up_due_at)
 
     if candidates:
         # The earliest date wins: the owner is alerted as soon as the first

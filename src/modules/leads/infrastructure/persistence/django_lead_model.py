@@ -320,6 +320,24 @@ class DjangoLeadModel(models.Model):
         blank=True,
     )
 
+    # Follow-up chosen together with the last status change: a note and the
+    # date the lead should be followed up by. The due date replaces the
+    # default "no action" deadline. Maintained by the lead repository's
+    # set_status_follow_up(), never by save().
+    status_follow_up_note = models.TextField(
+        null=True,
+        blank=True,
+    )
+    status_follow_up_due_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+    # When the follow-up was recorded; later calls/tasks/emails satisfy it.
+    status_follow_up_set_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     # The deadline value already notified; a changed deadline re-arms the alert.
     next_action_notified_for = models.DateTimeField(
         null=True,

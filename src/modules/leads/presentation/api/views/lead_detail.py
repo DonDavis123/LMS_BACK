@@ -71,6 +71,8 @@ class GetLeadDetailsView(APIView):
             first_contacted_at=lead.first_contacted_at,
             name_pending=lead.name_pending,
             next_action_due_at=lead.next_action_due_at,
+            status_follow_up_note=lead.status_follow_up_note,
+            status_follow_up_due_at=lead.status_follow_up_due_at,
         )
 
         serializer = LeadDetailSerializer(dto)

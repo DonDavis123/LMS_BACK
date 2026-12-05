@@ -40,18 +40,27 @@ _ACTION_EVENT_TYPES = [
 ]
 
 
-def action_event_q() -> Q:
+_EMAIL_EVENT_TYPES = [TimelineEventType.EMAIL_COMPOSED.value]
+
+
+def action_event_q(
+    event_types: Sequence[str] = _ACTION_EVENT_TYPES,
+    include_status_edits: bool = True,
+) -> Q:
     """Timeline events (on ``event__``) that count as an action on a lead.
 
     Shared by the next-action deadline and the "No activity" list filter so
     both agree on what an action is.
     """
-    return Q(event__event_type__in=_ACTION_EVENT_TYPES) | Q(
+    q = Q(event__event_type__in=event_types)
+    if include_status_edits:
         # A status edit combined with other fields is logged as a
         # LEAD_UPDATED whose metadata lists the changed fields.
-        event__event_type=TimelineEventType.LEAD_UPDATED.value,
-        event__metadata__changes__has_key="lead_status",
-    )
+        q |= Q(
+            event__event_type=TimelineEventType.LEAD_UPDATED.value,
+            event__metadata__changes__has_key="lead_status",
+        )
+    return q
 
 
 class DjangoLeadAttentionRepository(LeadAttentionRepository):
@@ -121,6 +130,8 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
                 "is_deleted",
                 "is_converted",
                 "next_action_due_at",
+                "status_follow_up_due_at",
+                "status_follow_up_set_at",
             )
         )
         if not leads:
@@ -129,11 +140,22 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
         open_tasks: dict[UUID, list] = defaultdict(list)
         last_action: dict[UUID, datetime] = {}
 
-        def note_action(lead_id: UUID, when: datetime | None) -> None:
-            if when is not None and (
-                lead_id not in last_action or when > last_action[lead_id]
-            ):
+        # Latest real follow-up (completed call / task, email), NOT counting
+        # the status change that set the follow-up: it satisfies that follow-up.
+        last_follow_up_work: dict[UUID, datetime] = {}
+
+        def note_action(
+            lead_id: UUID, when: datetime | None, *, work: bool = True
+        ) -> None:
+            if when is None:
+                return
+            if lead_id not in last_action or when > last_action[lead_id]:
                 last_action[lead_id] = when
+            if work and (
+                lead_id not in last_follow_up_work
+                or when > last_follow_up_work[lead_id]
+            ):
+                last_follow_up_work[lead_id] = when
 
         for lead_id, due_date, status, updated_at in DjangoTaskModel.objects.filter(
             company_id=self._company_id, lead_id__in=ids, is_deleted=False
@@ -153,13 +175,30 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
             elif status in pending_statuses:
                 pending_calls[lead_id].append(start_time)
 
-        for lead_id, when in self._last_timeline_actions(ids).items():
+        for lead_id, when in self._last_timeline_actions(
+            ids, event_types=_EMAIL_EVENT_TYPES, include_status_edits=False
+        ).items():
             note_action(lead_id, when)
+        for lead_id, when in self._last_timeline_actions(
+            ids, event_types=[TimelineEventType.LEAD_STATUS_CHANGED.value]
+        ).items():
+            note_action(lead_id, when, work=False)
 
         tz = timezone.get_current_timezone()
         changed: list[UUID] = []
         for row in leads:
             lead_id = row["id"]
+            follow_up_due = row["status_follow_up_due_at"]
+            set_at = row["status_follow_up_set_at"]
+            worked_at = last_follow_up_work.get(lead_id)
+            if (
+                follow_up_due is not None
+                and set_at is not None
+                and worked_at is not None
+                and worked_at > set_at
+            ):
+                # Someone already followed up after the status change.
+                follow_up_due = None
             due_at = compute_next_action_due_at(
                 LeadAttentionInput(
                     created_at=row["created_at"],
@@ -169,6 +208,7 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
                     open_task_due_dates=open_tasks.get(lead_id, ()),
                     pending_call_times=pending_calls.get(lead_id, ()),
                     last_action_at=last_action.get(lead_id),
+                    status_follow_up_due_at=follow_up_due,
                 ),
                 tz=tz,
                 excluded_statuses=excluded,
@@ -186,7 +226,13 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
                 changed.append(lead_id)
         return changed
 
-    def _last_timeline_actions(self, ids: list[UUID]) -> dict[UUID, datetime]:
+    def _last_timeline_actions(
+        self,
+        ids: list[UUID],
+        *,
+        event_types: Sequence[str] = _ACTION_EVENT_TYPES,
+        include_status_edits: bool = True,
+    ) -> dict[UUID, datetime]:
         rows = (
             TimelineEventTarget.objects.filter(
                 entity_type="LEAD",
@@ -195,7 +241,7 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
                 event__is_deleted=False,
                 event__company_id=self._company_id,
             )
-            .filter(action_event_q())
+            .filter(action_event_q(event_types, include_status_edits))
             .values("entity_id")
             .annotate(last=Max("event__created_at"))
         )

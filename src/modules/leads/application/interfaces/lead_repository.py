@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from uuid import UUID
 
 from src.modules.leads.domain.entities.lead import Lead
@@ -13,6 +14,19 @@ class LeadRepository(ABC):
 
     @abstractmethod
     def get_by_id(self, lead_id: UUID) -> Lead | None:
+        pass
+
+    @abstractmethod
+    def set_status_follow_up(
+        self,
+        lead_id: UUID,
+        *,
+        note: str | None,
+        due_at: datetime | None,
+        set_at: datetime | None,
+    ) -> None:
+        """Store (or clear, with all ``None``) the note and due date chosen
+        with a status change, then refresh the lead's next-action deadline."""
         pass
 
     @abstractmethod

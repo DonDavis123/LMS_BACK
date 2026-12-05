@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 
@@ -22,6 +23,11 @@ class UpdateLeadDTO:
     lead_status: str | object = _UNSET
     industry: str | object = _UNSET
     rating: str | object = _UNSET
+
+    # Follow-up chosen with a status change: a note about it and the date the
+    # lead should be followed up by (this date drives the lead's overdue time).
+    status_note: str | None | object = _UNSET
+    next_due_date: datetime | None | object = _UNSET
 
     website: str | None | object = _UNSET
     number_of_employees: int | None | object = _UNSET

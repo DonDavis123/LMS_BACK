@@ -62,6 +62,12 @@ class UpdateLeadView(APIView):
         if "lead_status" in data:
             dto_data["lead_status"] = data["lead_status"]
 
+        if "status_note" in data:
+            dto_data["status_note"] = data["status_note"]
+
+        if "next_due_date" in data:
+            dto_data["next_due_date"] = data["next_due_date"]
+
         if "industry" in data:
             dto_data["industry"] = data["industry"]
 

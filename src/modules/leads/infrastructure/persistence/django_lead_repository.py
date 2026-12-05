@@ -169,6 +169,25 @@ class DjangoLeadRepository(LeadRepository):
 
         return self._to_domain(model)
 
+    def set_status_follow_up(
+        self,
+        lead_id: UUID,
+        *,
+        note: str | None,
+        due_at: datetime | None,
+        set_at: datetime | None,
+    ) -> None:
+        # .update(), never .save(): the attention fields are not part of save().
+        updated = self._base_queryset().filter(id=lead_id).update(
+            status_follow_up_note=note,
+            status_follow_up_due_at=due_at,
+            status_follow_up_set_at=set_at,
+        )
+        if updated:
+            DjangoLeadAttentionRepository(company_id=self._company_id).recompute(
+                [lead_id]
+            )
+
     def get_by_id(self, lead_id: UUID) -> Lead | None:
         try:
             model = self._base_queryset().get(
@@ -810,6 +829,9 @@ class DjangoLeadRepository(LeadRepository):
             first_contacted_at=model.first_contacted_at,
             name_pending=model.name_pending,
             next_action_due_at=model.next_action_due_at,
+            status_follow_up_note=model.status_follow_up_note,
+            status_follow_up_due_at=model.status_follow_up_due_at,
+            status_follow_up_set_at=model.status_follow_up_set_at,
         )
 
     @staticmethod
@@ -849,6 +871,9 @@ class DjangoLeadRepository(LeadRepository):
             updated_at=model.updated_at,
             name_pending=model.name_pending,
             next_action_due_at=model.next_action_due_at,
+            status_follow_up_note=model.status_follow_up_note,
+            status_follow_up_due_at=model.status_follow_up_due_at,
+            status_follow_up_set_at=model.status_follow_up_set_at,
         )
 
     def get_dedupe_index(self) -> dict:

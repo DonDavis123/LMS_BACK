@@ -74,6 +74,25 @@ class LeadAttentionPolicyTests(SimpleTestCase):
         )
         self.assertEqual(compute(data), call + timedelta(hours=24))
 
+    def test_status_follow_up_due_date_is_used_as_is(self):
+        last = datetime(2026, 1, 11, 8, 0, tzinfo=dt_tz.utc)
+        due = datetime(2026, 1, 15, 17, 30, tzinfo=dt_tz.utc)
+        result = compute(make(last_action_at=last, status_follow_up_due_at=due))
+        self.assertEqual(result, due)
+
+    def test_status_follow_up_competes_with_planned_work_earliest_wins(self):
+        due = datetime(2026, 1, 15, 17, 30, tzinfo=dt_tz.utc)
+        data = make(
+            status_follow_up_due_at=due, open_task_due_dates=[date(2026, 1, 12)]
+        )
+        self.assertEqual(compute(data), datetime(2026, 1, 13, 9, 0, tzinfo=TZ))
+
+    def test_status_follow_up_ignored_for_excluded_status(self):
+        due = datetime(2026, 1, 15, 17, 30, tzinfo=dt_tz.utc)
+        self.assertIsNone(
+            compute(make(lead_status="Closed", status_follow_up_due_at=due))
+        )
+
     def test_action_only_with_stale_off_gives_none(self):
         last = datetime(2026, 1, 11, 8, 0, tzinfo=dt_tz.utc)
         self.assertIsNone(compute(make(last_action_at=last)))

@@ -48,3 +48,6 @@ class LeadDetailResponseDTO:
     first_contacted_at: datetime | None = None
     name_pending: bool = False
     next_action_due_at: datetime | None = None
+    # Note and due date chosen with the last status change.
+    status_follow_up_note: str | None = None
+    status_follow_up_due_at: datetime | None = None

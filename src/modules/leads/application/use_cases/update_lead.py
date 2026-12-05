@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from src.modules.shared.application.dto.contact_point_match import RECORD_LEAD
 from src.modules.shared.application.services.duplicate_guard import DuplicateGuard
 from src.modules.leads.application.dto.update_lead import UpdateLeadDTO, _UNSET
@@ -59,6 +61,21 @@ class UpdateLeadUseCase:
                 "This lead has been converted and can no longer be edited. "
                 "Update the related Contact or Company instead."
             )
+
+        follow_up_given = (
+            data.status_note is not _UNSET or data.next_due_date is not _UNSET
+        )
+        if follow_up_given and data.lead_status is _UNSET:
+            raise ValueError(
+                "Choose a lead status to add a status note or a next due date."
+            )
+        now = datetime.now(timezone.utc)
+        if (
+            data.next_due_date is not _UNSET
+            and data.next_due_date is not None
+            and data.next_due_date < now - timedelta(minutes=5)
+        ):
+            raise ValueError("The next due date cannot be in the past.")
 
         # Checked up front so a bad value fails before anything is changed.
         chosen = {
@@ -162,6 +179,52 @@ class UpdateLeadUseCase:
                 },
             )
 
+            # Note + due date chosen with the status. A new status starts with a
+            # clean slate, so an old follow-up never carries over to it.
+            status_changed = "lead_status" in changes
+            follow_up_changes = {}
+            if status_changed or follow_up_given:
+                old_note = saved.status_follow_up_note
+                old_due = saved.status_follow_up_due_at
+                base_note = None if status_changed else old_note
+                base_due = None if status_changed else old_due
+                note = base_note
+                if data.status_note is not _UNSET:
+                    note = (data.status_note or "").strip() or None
+                due = base_due if data.next_due_date is _UNSET else data.next_due_date
+                if (note, due) != (old_note, old_due):
+                    self.lead_repository.set_status_follow_up(
+                        saved.id,
+                        note=note,
+                        due_at=due,
+                        set_at=now if (note or due) else None,
+                    )
+                    if note != old_note:
+                        follow_up_changes["status_note"] = {
+                            "old_value": old_note, "new_value": note,
+                        }
+                    if due != old_due:
+                        follow_up_changes["next_due_date"] = {
+                            "old_value": old_due.isoformat() if old_due else None,
+                            "new_value": due.isoformat() if due else None,
+                        }
+            follow_up_metadata = {}
+            if status_changed:
+                if note:
+                    follow_up_metadata["status_note"] = note
+                if due:
+                    follow_up_metadata["next_due_date"] = due.isoformat()
+
+            if not changes and follow_up_changes:
+                # Same status, only its note / due date was edited.
+                self.timeline_recorder.record(
+                    event_type="LEAD_UPDATED",
+                    actor_id=current_user_id or saved.owner_id,
+                    message=f"Follow-up for lead {saved.name} was updated.",
+                    metadata={"changes": follow_up_changes},
+                    targets=[("LEAD", saved.id)],
+                )
+
             if changes:
                 if set(changes) == {"lead_status"}:
                     event_type = "LEAD_STATUS_CHANGED"
@@ -206,7 +269,7 @@ class UpdateLeadUseCase:
                     event_type=event_type,
                     actor_id=current_user_id or saved.owner_id,
                     message=message,
-                    metadata={"changes": changes},
+                    metadata={"changes": changes, **follow_up_metadata},
                     targets=[("LEAD", saved.id)],
                 )
 

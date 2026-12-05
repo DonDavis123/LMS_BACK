@@ -85,3 +85,7 @@ class LeadDetailSerializer(serializers.Serializer):
     )
     name_pending = serializers.BooleanField(read_only=True)
     next_action_due_at = serializers.DateTimeField(allow_null=True)
+    status_follow_up_note = serializers.CharField(allow_null=True, read_only=True)
+    status_follow_up_due_at = serializers.DateTimeField(
+        allow_null=True, read_only=True
+    )

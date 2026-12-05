@@ -1,3 +1,6 @@
+import datetime as dt
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from src.modules.shared.presentation.serializer_fields import (
@@ -5,6 +8,23 @@ from src.modules.shared.presentation.serializer_fields import (
     PhoneNumberField,
 )
 
+
+
+class DueDateTimeField(serializers.DateTimeField):
+    """A date-time, or a plain date (``YYYY-MM-DD``) meaning the END of that day
+    in the server's local time, so the lead is overdue once that day is over."""
+
+    def to_internal_value(self, value):
+        if isinstance(value, str) and len(value.strip()) == 10:
+            try:
+                day = dt.date.fromisoformat(value.strip())
+            except ValueError:
+                self.fail("invalid", format="YYYY-MM-DD or ISO 8601 date-time")
+            return timezone.make_aware(
+                dt.datetime.combine(day, dt.time(23, 59, 59)),
+                timezone.get_current_timezone(),
+            )
+        return super().to_internal_value(value)
 
 
 class UpdateLeadSerializer(serializers.Serializer):
@@ -65,6 +85,19 @@ class UpdateLeadSerializer(serializers.Serializer):
     rating = serializers.CharField(
         max_length=100,
         required=False,
+    )
+
+    # Follow-up for the chosen status (only valid together with lead_status).
+    status_note = serializers.CharField(
+        max_length=1000,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
+
+    next_due_date = DueDateTimeField(
+        required=False,
+        allow_null=True,
     )
 
     website = serializers.URLField(
