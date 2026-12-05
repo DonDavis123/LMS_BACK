@@ -116,6 +116,40 @@ class DjangoTaskModel(models.Model):
         default=False,
     )
 
+    # Completion / verification (see migration 0007). A task is "awaiting
+    # verification" while status == Completed and verified_at is NULL, and
+    # "verified" (closed) once an admin has verified it.
+    completed_at = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="completed_tasks",
+        blank=True,
+        null=True,
+    )
+
+    verified_at = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="verified_tasks",
+        blank=True,
+        null=True,
+    )
+
+    verification_note = models.TextField(
+        blank=True,
+        null=True,
+    )
+
     company = models.ForeignKey(
         "companies.DjangoCompanyModel",
         null=True,
@@ -149,6 +183,15 @@ class DjangoTaskModel(models.Model):
             models.Index(
                 fields=["company", "is_deleted", "assigned_to"],
                 name="tasks_co_assigned_idx",
+            ),
+            # Open / awaiting verification / verified split (migration 0007).
+            models.Index(
+                fields=["company", "is_deleted", "status", "verified_at"],
+                name="tasks_co_status_verif_idx",
+            ),
+            models.Index(
+                fields=["company", "is_deleted", "completed_at"],
+                name="tasks_co_completed_idx",
             ),
             # "Next task" of a contact (contact list subquery).
             models.Index(

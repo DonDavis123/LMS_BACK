@@ -33,3 +33,14 @@ class TaskReadSerializer(serializers.Serializer):
     created_by_id = serializers.UUIDField(source="task.created_by_id")
     created_at = serializers.DateTimeField(source="task.created_at")
     updated_at = serializers.DateTimeField(source="task.updated_at")
+
+    # Completion / verification (read-only).
+    completed_at = serializers.DateTimeField(source="task.completed_at", allow_null=True)
+    completed_by_id = serializers.UUIDField(source="task.completed_by_id", allow_null=True)
+    completed_by_name = serializers.CharField(allow_null=True)
+    verified_at = serializers.DateTimeField(source="task.verified_at", allow_null=True)
+    verified_by_id = serializers.UUIDField(source="task.verified_by_id", allow_null=True)
+    verified_by_name = serializers.CharField(allow_null=True)
+    verification_note = serializers.CharField(source="task.verification_note", allow_null=True)
+    # "Not Completed" / "Pending" / "Verified", so clients need not derive it.
+    verification_status = serializers.CharField(source="task.verification_status")

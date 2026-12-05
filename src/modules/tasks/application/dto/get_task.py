@@ -19,3 +19,5 @@ class GetTaskDTO:
     account_name: str | None
     owner_name: str | None = None
     assigned_to_name: str | None = None
+    completed_by_name: str | None = None
+    verified_by_name: str | None = None

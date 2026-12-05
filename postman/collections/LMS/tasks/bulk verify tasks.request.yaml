@@ -1,0 +1,23 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/tasks/bulk-verify/
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"task_ids\": [\r
+
+    \        \"7621ad2b-48f0-4a41-b319-fae6ad2f6cf7\",\r
+
+    \        \"0b9a3f52-7a52-4f0e-8ad3-5e4c1c1c7d02\"\r
+
+    \    ],\r
+
+    \    \"note\": \"Weekly review\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0bul}}"
+order: 4511109824588275

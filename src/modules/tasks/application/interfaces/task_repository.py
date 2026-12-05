@@ -58,3 +58,8 @@ class TaskRepository(ABC):
     @abstractmethod
     def count_by_owner_id(self, owner_id: UUID) -> int:
         pass
+
+    @abstractmethod
+    def count_awaiting_verification(self) -> int:
+        """Count active tasks that are Completed but not yet verified."""
+        pass

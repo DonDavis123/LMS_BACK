@@ -3,6 +3,7 @@ from src.modules.tasks.application.interfaces.task_repository import (
     TaskRepository,
 )
 from src.modules.tasks.domain.entities.task import Task
+from src.modules.tasks.domain.enums.task_status import TaskStatus
 from src.modules.reminders.application.services.reminder_sync_service import ReminderSyncService
 from src.modules.accounts.application.interfaces.account_repository import (
     AccountRepository,
@@ -141,6 +142,9 @@ class CreateTaskUseCase:
             description=data.description,
             assigned_to_id=data.assigned_to_id,
         )
+
+        if task.status == TaskStatus.COMPLETED:
+            task.mark_completed(data.created_by_id)
 
         def creation():
             saved = self.task_repository.save(task)

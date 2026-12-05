@@ -35,6 +35,13 @@ RESTRICTED_ROLES = (
     UserRole.RELATIONSHIP_MANAGER,
 )
 
+# Roles that can verify (close) completed tasks and reopen verified ones.
+# SALES_MANAGER is deliberately not included.
+ADMIN_ROLES = (
+    UserRole.SUPERADMIN,
+    UserRole.ADMIN,
+)
+
 
 def _role_value(role) -> str | None:
     if role is None:
@@ -50,3 +57,8 @@ def is_owner_role(role) -> bool:
 def is_restricted_role(role) -> bool:
     """True when ``role`` (enum or plain string) only sees its own records."""
     return _role_value(role) in {item.value for item in RESTRICTED_ROLES}
+
+
+def is_admin_role(role) -> bool:
+    """True for ADMIN and SUPERADMIN (can verify / reopen verified tasks)."""
+    return _role_value(role) in {item.value for item in ADMIN_ROLES}

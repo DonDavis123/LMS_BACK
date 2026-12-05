@@ -17,6 +17,9 @@ from src.modules.shared.infrastructure.persistence.record_visibility import (
 from src.modules.shared.infrastructure.persistence.list_projection import (
     list_columns,
 )
+from src.modules.shared.infrastructure.persistence.phone_search import (
+    filter_by_search,
+)
 from src.modules.shared.infrastructure.persistence.ordering import (
     SortableField,
     apply_ordering,
@@ -26,6 +29,33 @@ from src.modules.tasks.domain.enums.task_priority import TaskPriority
 from src.modules.tasks.domain.enums.task_status import TaskStatus
 
 from .models import DjangoTaskModel
+
+
+# A verified (closed) task is kept out of the task list unless the list is
+# explicitly filtered on the verification status "Verified".
+VERIFIED = "Verified"
+PENDING_VERIFICATION = "Pending"
+VERIFICATION_CHOICES = (PENDING_VERIFICATION, VERIFIED)
+
+
+def _filter_selects_verified(filters: tuple[FilterCondition, ...]) -> bool:
+    """True when a verification filter positively picks "Verified"."""
+    for condition in filters:
+        if condition.field != "verification":
+            continue
+        if condition.operator == "equals":
+            values = [condition.value]
+        elif condition.operator == "in" and isinstance(condition.value, list):
+            values = condition.value
+        else:
+            # not_equals / not_in never bring verified tasks back.
+            continue
+        if any(
+            isinstance(v, str) and v.strip().casefold() == VERIFIED.casefold()
+            for v in values
+        ):
+            return True
+    return False
 
 
 class DjangoTaskRepository(TaskRepository):
@@ -57,6 +87,18 @@ class DjangoTaskRepository(TaskRepository):
         "lead__name",
         "contact__name",
         "account__account_name",
+        "completed_by__name",
+        "verified_by__name",
+    )
+
+    RELATED_SELECT = (
+        "owner",
+        "assigned_to",
+        "lead",
+        "contact",
+        "account",
+        "completed_by",
+        "verified_by",
     )
 
     SORTABLE_FIELDS = {
@@ -70,6 +112,10 @@ class DjangoTaskRepository(TaskRepository):
         "owner": SortableField("owner__name", is_text=True),
         "assigned_to": SortableField("assigned_to__name", is_text=True),
         "created_at": SortableField("created_at"),
+        "completed_at": SortableField("completed_at"),
+        "verified_at": SortableField("verified_at"),
+        "completed_by": SortableField("completed_by__name", is_text=True),
+        "verified_by": SortableField("verified_by__name", is_text=True),
     }
 
     @staticmethod
@@ -102,6 +148,11 @@ class DjangoTaskRepository(TaskRepository):
                 "description": task.description,
                 "created_by_id": task.created_by_id,
                 "is_deleted": task.is_deleted,
+                "completed_at": task.completed_at,
+                "completed_by_id": task.completed_by_id,
+                "verified_at": task.verified_at,
+                "verified_by_id": task.verified_by_id,
+                "verification_note": task.verification_note,
             },
         )
 
@@ -119,20 +170,13 @@ class DjangoTaskRepository(TaskRepository):
         try:
             model = (
                 self._base_queryset()
-                .select_related("owner", "assigned_to", "lead", "contact", "account")
+                .select_related(*self.RELATED_SELECT)
                 .get(id=task_id, is_deleted=False)
             )
         except DjangoTaskModel.DoesNotExist:
             return None
 
-        return GetTaskDTO(
-            task=self._to_domain(model),
-            lead_name=model.lead.name if model.lead else None,
-            contact_name=model.contact.name if model.contact else None,
-            account_name=model.account.account_name if model.account else None,
-            owner_name=model.owner.name if model.owner else None,
-            assigned_to_name=model.assigned_to.name if model.assigned_to else None,
-        )
+        return self._to_dto(model)
 
     def get_by_due_date_range(self, start_date: date, end_date: date) -> list[Task]:
         models = (
@@ -151,7 +195,14 @@ class DjangoTaskRepository(TaskRepository):
         # rows. Filtering / sorting by a related name joins on its own.
         queryset = self._base_queryset().filter(is_deleted=False)
 
+        queryset = self._apply_search(queryset, query.search)
         queryset = self._apply_filters(queryset, query.filters)
+        # Verified tasks only show up when the verification filter asks for
+        # them. The decision depends only on the filters, which are already
+        # part of the cache key below.
+        hide_verified = not _filter_selects_verified(query.filters)
+        if hide_verified:
+            queryset = queryset.filter(verified_at__isnull=True)
         # Every condition that narrows the queryset above is part of the cache key.
         total = count_cache.get_or_count(
             self._company_id,
@@ -162,6 +213,7 @@ class DjangoTaskRepository(TaskRepository):
                 **self._scope_cache_parts(),
                 variant="all",
                 is_deleted=False,
+                hide_verified=hide_verified,
             ),
             queryset.count,
         )
@@ -181,12 +233,19 @@ class DjangoTaskRepository(TaskRepository):
     def get_all_with_relations(self, query: ListQuery) -> PaginatedResult[GetTaskDTO]:
         queryset = (
             self._base_queryset()
-            .select_related("owner", "assigned_to", "lead", "contact", "account")
+            .select_related(*self.RELATED_SELECT)
             .only(*list_columns(DjangoTaskModel, *self.RELATED_NAME_COLUMNS))
             .filter(is_deleted=False)
         )
 
+        queryset = self._apply_search(queryset, query.search)
         queryset = self._apply_filters(queryset, query.filters)
+        # Verified tasks only show up when the verification filter asks for
+        # them. The decision depends only on the filters, which are already
+        # part of the cache key below.
+        hide_verified = not _filter_selects_verified(query.filters)
+        if hide_verified:
+            queryset = queryset.filter(verified_at__isnull=True)
         # Every condition that narrows the queryset above is part of the cache key.
         total = count_cache.get_or_count(
             self._company_id,
@@ -197,6 +256,7 @@ class DjangoTaskRepository(TaskRepository):
                 **self._scope_cache_parts(),
                 variant="with_relations",
                 is_deleted=False,
+                hide_verified=hide_verified,
             ),
             queryset.count,
         )
@@ -208,19 +268,29 @@ class DjangoTaskRepository(TaskRepository):
 
         return PaginatedResult(
             results=[
-                GetTaskDTO(
-                    task=self._to_domain(model),
-                    lead_name=model.lead.name if model.lead else None,
-                    contact_name=model.contact.name if model.contact else None,
-                    account_name=model.account.account_name if model.account else None,
-                    owner_name=model.owner.name if model.owner else None,
-                    assigned_to_name=model.assigned_to.name if model.assigned_to else None,
-                )
+                self._to_dto(model)
                 for model in models
             ],
             page=query.page,
             page_size=query.page_size,
             total=total,
+        )
+
+    @staticmethod
+    def _apply_search(queryset, search: str | None):
+        if not search:
+            return queryset
+        # Tasks have no phone column, so only the text conditions apply.
+        return filter_by_search(
+            queryset,
+            search,
+            Q(subject__icontains=search)
+            | Q(lead__name__icontains=search)
+            | Q(contact__name__icontains=search)
+            | Q(account__account_name__icontains=search)
+            | Q(owner__name__icontains=search)
+            | Q(assigned_to__name__icontains=search),
+            (),
         )
 
     @staticmethod
@@ -239,9 +309,12 @@ class DjangoTaskRepository(TaskRepository):
         datetime_fields = {
             "created_at": "created_at",
             "updated_at": "updated_at",
+            "completed_at": "completed_at",
         }
         uuid_fields = {
             "created_by": "created_by_id",
+            "completed_by": "completed_by_id",
+            "verified_by": "verified_by_id",
             "owner": "owner_id",
             "assigned_to": "assigned_to_id",
         }
@@ -285,6 +358,10 @@ class DjangoTaskRepository(TaskRepository):
                     )
                 queryset = DjangoTaskRepository._apply_uuid_filter(
                     queryset, "responsible_id", operator, value, field
+                )
+            elif field == "verification":
+                queryset = DjangoTaskRepository._apply_verification_filter(
+                    queryset, operator, value, field
                 )
             elif field == "related_to":
                 queryset = DjangoTaskRepository._apply_related_to_filter(
@@ -334,6 +411,39 @@ class DjangoTaskRepository(TaskRepository):
                 raise ValueError(f"Value for '{field}' must be a non-empty list of valid choices.")
             lookup = {f"{db_field}__in": value}
             return queryset.filter(**lookup) if operator == "in" else queryset.exclude(**lookup)
+
+        raise ValueError(f"Operator '{operator}' is not supported for choice field '{field}'.")
+
+    @staticmethod
+    def _apply_verification_filter(queryset, operator, value, field):
+        def condition(choice: str) -> Q:
+            if choice == VERIFIED:
+                return Q(verified_at__isnull=False)
+            # Pending: completed and not yet verified.
+            return Q(
+                status=TaskStatus.COMPLETED.value,
+                verified_at__isnull=True,
+            )
+
+        if operator in {"equals", "not_equals"}:
+            if not isinstance(value, str) or value not in VERIFICATION_CHOICES:
+                raise ValueError(f"Invalid value for choice field '{field}'.")
+            q = condition(value)
+            return queryset.filter(q) if operator == "equals" else queryset.exclude(q)
+
+        if operator in {"in", "not_in"}:
+            if (
+                not isinstance(value, list)
+                or not value
+                or any(v not in VERIFICATION_CHOICES for v in value)
+            ):
+                raise ValueError(
+                    f"Value for '{field}' must be a non-empty list of valid choices."
+                )
+            q = Q()
+            for choice in dict.fromkeys(value):
+                q |= condition(choice)
+            return queryset.filter(q) if operator == "in" else queryset.exclude(q)
 
         raise ValueError(f"Operator '{operator}' is not supported for choice field '{field}'.")
 
@@ -506,6 +616,26 @@ class DjangoTaskRepository(TaskRepository):
             count_cache.bump_affected(self._company_id, count_cache.TASKS)
         return deleted
 
+    def count_awaiting_verification(self) -> int:
+        return self._base_queryset().filter(
+            is_deleted=False,
+            status=TaskStatus.COMPLETED.value,
+            verified_at__isnull=True,
+        ).count()
+
+    @staticmethod
+    def _to_dto(model: DjangoTaskModel) -> GetTaskDTO:
+        return GetTaskDTO(
+            task=DjangoTaskRepository._to_domain(model),
+            lead_name=model.lead.name if model.lead else None,
+            contact_name=model.contact.name if model.contact else None,
+            account_name=model.account.account_name if model.account else None,
+            owner_name=model.owner.name if model.owner else None,
+            assigned_to_name=model.assigned_to.name if model.assigned_to else None,
+            completed_by_name=model.completed_by.name if model.completed_by else None,
+            verified_by_name=model.verified_by.name if model.verified_by else None,
+        )
+
     @staticmethod
     def _to_domain(model: DjangoTaskModel) -> Task:
         return Task(
@@ -525,4 +655,9 @@ class DjangoTaskRepository(TaskRepository):
             updated_at=model.updated_at,
             is_deleted=model.is_deleted,
             assigned_to_id=model.assigned_to_id,
+            completed_at=model.completed_at,
+            completed_by_id=model.completed_by_id,
+            verified_at=model.verified_at,
+            verified_by_id=model.verified_by_id,
+            verification_note=model.verification_note,
         )

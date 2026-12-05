@@ -3,6 +3,7 @@ from src.modules.contacts.application.interfaces.contact_repository import Conta
 from src.modules.leads.application.interfaces.lead_repository import LeadRepository
 from src.modules.tasks.application.dto.update_task import UpdateTaskDTO
 from src.modules.tasks.application.interfaces.task_repository import TaskRepository
+from src.modules.tasks.domain.enums.task_status import TaskStatus
 from src.modules.users.application.interfaces.user_repository import UserRepository
 from src.modules.users.domain.entities.role import is_owner_role
 from src.modules.shared.application.services.restricted_actor import is_restricted_actor
@@ -68,6 +69,13 @@ class UpdateTaskUseCase:
         fields = data.fields
 
         def update():
+            # A verified task is closed: nothing (not even the status) may
+            # change until an admin reopens it.
+            if task.is_verified:
+                raise ValueError(
+                    "Verified tasks cannot be edited. Reopen the task first."
+                )
+
             # A Relationship Manager cannot reassign a task: neither its owner
             # nor its assignee may change.
             if is_restricted_actor(self.user_repository, current_user_id):
@@ -124,6 +132,17 @@ class UpdateTaskUseCase:
             for field in updateable_fields:
                 if field in fields:
                     setattr(task, field, fields[field])
+
+            # Keep completion in step with the status. The completion and
+            # verification fields are never client-writable: they are only
+            # set here and by the verify / reopen use cases.
+            was_completed = old_values["status"] == TaskStatus.COMPLETED
+            is_completed = task.status == TaskStatus.COMPLETED
+
+            if is_completed and not was_completed:
+                task.mark_completed(current_user_id or task.owner_id)
+            elif was_completed and not is_completed:
+                task.clear_completion()
 
             # Validate task after applying changes.
             if not task.subject:
