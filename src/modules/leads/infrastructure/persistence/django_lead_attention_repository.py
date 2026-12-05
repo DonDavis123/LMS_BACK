@@ -40,6 +40,20 @@ _ACTION_EVENT_TYPES = [
 ]
 
 
+def action_event_q() -> Q:
+    """Timeline events (on ``event__``) that count as an action on a lead.
+
+    Shared by the next-action deadline and the "No activity" list filter so
+    both agree on what an action is.
+    """
+    return Q(event__event_type__in=_ACTION_EVENT_TYPES) | Q(
+        # A status edit combined with other fields is logged as a
+        # LEAD_UPDATED whose metadata lists the changed fields.
+        event__event_type=TimelineEventType.LEAD_UPDATED.value,
+        event__metadata__changes__has_key="lead_status",
+    )
+
+
 class DjangoLeadAttentionRepository(LeadAttentionRepository):
     CHUNK_SIZE = 500
 
@@ -181,15 +195,7 @@ class DjangoLeadAttentionRepository(LeadAttentionRepository):
                 event__is_deleted=False,
                 event__company_id=self._company_id,
             )
-            .filter(
-                Q(event__event_type__in=_ACTION_EVENT_TYPES)
-                # A status edit combined with other fields is logged as a
-                # LEAD_UPDATED whose metadata lists the changed fields.
-                | Q(
-                    event__event_type=TimelineEventType.LEAD_UPDATED.value,
-                    event__metadata__changes__has_key="lead_status",
-                )
-            )
+            .filter(action_event_q())
             .values("entity_id")
             .annotate(last=Max("event__created_at"))
         )

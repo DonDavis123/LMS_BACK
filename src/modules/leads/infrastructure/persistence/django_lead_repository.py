@@ -32,7 +32,12 @@ from src.modules.leads.application.interfaces.lead_repository import (
 from src.modules.leads.domain.entities.lead import Lead
 from src.modules.leads.domain.entities.option_text import option_text
 
-from .django_lead_attention_repository import DjangoLeadAttentionRepository
+from src.modules.timeline.infrastructure.persistence.models import TimelineEventTarget
+
+from .django_lead_attention_repository import (
+    DjangoLeadAttentionRepository,
+    action_event_q,
+)
 from .django_lead_model import DjangoLeadModel
 
 
@@ -592,9 +597,19 @@ class DjangoLeadRepository(LeadRepository):
         has_call = Exists(
             DjangoCallModel.objects.filter(lead_id=OuterRef("pk"), is_deleted=False)
         )
+        # An email or a status change also counts as an action, so a lead
+        # leaves "No activity" as soon as any follow-up has been taken.
+        has_action_event = Exists(
+            TimelineEventTarget.objects.filter(
+                entity_type="LEAD",
+                entity_id=OuterRef("pk"),
+                is_deleted=False,
+                event__is_deleted=False,
+            ).filter(action_event_q())
+        )
         if value:
-            return queryset.filter(~has_task & ~has_call)
-        return queryset.filter(has_task | has_call)
+            return queryset.filter(~has_task & ~has_call & ~has_action_event)
+        return queryset.filter(has_task | has_call | has_action_event)
 
     @staticmethod
     def _apply_boolean_filter(queryset, db_field, operator, value, field):

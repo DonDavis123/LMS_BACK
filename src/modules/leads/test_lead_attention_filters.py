@@ -63,6 +63,39 @@ class LeadAttentionFilterApiTests(APITestCase):
             self._names([self._f("no_action", "equals", True)]), ["Overdue Olga"]
         )
 
+    def test_no_action_excludes_leads_with_email_or_status_change(self):
+        from src.modules.timeline.infrastructure.persistence.models import (
+            TimelineEvent,
+            TimelineEventTarget,
+        )
+
+        def lead_with_event(name, event_type, metadata=None):
+            lead = DjangoLeadModel.objects.create(
+                company=self.company, owner=self.user, name=name
+            )
+            event = TimelineEvent.objects.create(
+                company=self.company,
+                actor=self.user,
+                event_type=event_type,
+                message=event_type,
+                metadata=metadata or {},
+            )
+            TimelineEventTarget.objects.create(
+                event=event, entity_type="LEAD", entity_id=lead.pk
+            )
+
+        lead_with_event("Emailed Eve", "EMAIL_COMPOSED")
+        lead_with_event("Status Sam", "LEAD_STATUS_CHANGED")
+        lead_with_event(
+            "Updated Uma", "LEAD_UPDATED", {"changes": {"lead_status": {}}}
+        )
+        lead_with_event("Renamed Rob", "LEAD_UPDATED", {"changes": {"name": {}}})
+
+        names = self._names([self._f("no_action", "equals", True)])
+        self.assertEqual(names, ["Overdue Olga", "Renamed Rob"])
+        names = self._names([self._f("no_action", "equals", False)])
+        self.assertEqual(names, ["Emailed Eve", "Planned Paul", "Status Sam", "Updated Uma"])
+
     def test_invalid_value_returns_400(self):
         response = self.client.get(
             self.URL,
