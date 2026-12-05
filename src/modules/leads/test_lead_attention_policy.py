@@ -63,16 +63,16 @@ class LeadAttentionPolicyTests(SimpleTestCase):
         result = compute(make(pending_call_times=[call]))
         self.assertEqual(result, call + timedelta(hours=24))
 
-    def test_latest_candidate_wins(self):
+    def test_earliest_candidate_wins(self):
         call = datetime(2026, 1, 20, 10, 0, tzinfo=dt_tz.utc)
         data = make(
             open_task_due_dates=[date(2026, 1, 12)], pending_call_times=[call]
         )
-        self.assertEqual(compute(data), call + timedelta(hours=24))
+        self.assertEqual(compute(data), datetime(2026, 1, 13, 9, 0, tzinfo=TZ))
         data = make(
             open_task_due_dates=[date(2026, 2, 1)], pending_call_times=[call]
         )
-        self.assertEqual(compute(data), datetime(2026, 2, 2, 9, 0, tzinfo=TZ))
+        self.assertEqual(compute(data), call + timedelta(hours=24))
 
     def test_action_only_with_stale_off_gives_none(self):
         last = datetime(2026, 1, 11, 8, 0, tzinfo=dt_tz.utc)

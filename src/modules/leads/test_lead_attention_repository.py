@@ -109,13 +109,15 @@ class LeadAttentionRepositoryTests(TestCase):
         self.assertEqual((due.year, due.month, due.day), (2030, 3, 11))
         self.assertEqual((due.hour, due.minute), (9, 0))
 
-    def test_call_plus_one_day_and_latest_wins(self):
+    def test_call_plus_one_day_and_earliest_wins(self):
         lead = self._lead()
         start = datetime(2030, 4, 1, 10, 0, tzinfo=dt_tz.utc)
         self._call(lead, start)
         self.assertEqual(self._due(lead), start + timedelta(hours=24))
         self._task(lead, datetime(2030, 3, 10).date())
-        self.assertEqual(self._due(lead), start + timedelta(hours=24))
+        due = timezone.localtime(self._due(lead))
+        self.assertEqual((due.year, due.month, due.day), (2030, 3, 11))
+        self.assertEqual((due.hour, due.minute), (9, 0))
 
     def test_email_timeline_event_counts_as_action(self):
         lead = self._lead()

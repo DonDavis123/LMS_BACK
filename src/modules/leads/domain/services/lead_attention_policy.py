@@ -64,9 +64,9 @@ def compute_next_action_due_at(
         candidates.append(call_time + timedelta(hours=24))
 
     if candidates:
-        # The longest date wins: the owner is not nagged while a later
-        # follow-up is still planned.
-        return max(candidates)
+        # The earliest date wins: the owner is alerted as soon as the first
+        # planned follow-up (task or call) goes unattended.
+        return min(candidates)
     if data.last_action_at is not None:
         # Stale alerts are optional (off when stale_days is None).
         if stale_days is None:
