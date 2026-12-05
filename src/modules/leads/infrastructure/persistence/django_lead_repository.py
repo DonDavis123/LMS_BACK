@@ -188,6 +188,35 @@ class DjangoLeadRepository(LeadRepository):
                 [lead_id]
             )
 
+    def bulk_set_status_follow_up(
+        self,
+        due_by_lead: dict[UUID, datetime | None],
+        *,
+        set_at: datetime,
+    ) -> int:
+        # Leads are grouped by date so a whole import batch is one UPDATE.
+        by_due: dict[datetime | None, list[UUID]] = {}
+        for lead_id, due_at in due_by_lead.items():
+            by_due.setdefault(due_at, []).append(lead_id)
+
+        touched: list[UUID] = []
+        for due_at, ids in by_due.items():
+            # .update(), never .save(): the attention fields are not part of save().
+            matched = list(
+                self._base_queryset().filter(id__in=ids).values_list("id", flat=True)
+            )
+            if not matched:
+                continue
+            self._base_queryset().filter(id__in=matched).update(
+                status_follow_up_note=None,
+                status_follow_up_due_at=due_at,
+                status_follow_up_set_at=set_at if due_at else None,
+            )
+            touched.extend(matched)
+        if touched:
+            DjangoLeadAttentionRepository(company_id=self._company_id).recompute(touched)
+        return len(touched)
+
     def get_by_id(self, lead_id: UUID) -> Lead | None:
         try:
             model = self._base_queryset().get(
@@ -680,6 +709,9 @@ class DjangoLeadRepository(LeadRepository):
                 is_deleted=False,
                 # New leads are False; a converted import row arrives already converted.
                 is_converted=bool(lead.is_converted),
+                # A default follow-up, when the import gave the lead one.
+                status_follow_up_due_at=lead.status_follow_up_due_at,
+                status_follow_up_set_at=lead.status_follow_up_set_at,
             )
             for lead in leads
         ]

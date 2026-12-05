@@ -54,3 +54,19 @@ def option_requires_due_date(
         return False
     option = repository.find_by_value(module, field, " ".join(str(value).split()))
     return option is not None and option.requires_due_date
+
+
+def values_requiring_due_date(
+    repository: PicklistRepository, module: str, field: str
+) -> frozenset[str]:
+    """Casefolded texts of every option of the field that needs a next due date.
+
+    One query for a whole batch (import, bulk create), instead of one lookup
+    per record. Seeds the company's options first if it has none yet.
+    """
+    repository.ensure_defaults(module)
+    return frozenset(
+        option.value.casefold()
+        for option in repository.list_options(module, field, include_inactive=True)
+        if option.requires_due_date
+    )

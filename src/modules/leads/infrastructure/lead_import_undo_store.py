@@ -25,6 +25,9 @@ from src.modules.calls.infrastructure.persistence.models.django_call_model impor
 from src.modules.contacts.infrastructure.persistence.django_contact_model import (
     DjangoContactModel,
 )
+from src.modules.leads.infrastructure.persistence.django_lead_attention_repository import (
+    DjangoLeadAttentionRepository,
+)
 from src.modules.shared.infrastructure.caching import count_cache
 from src.modules.leads.application.services.lead_import_undo import (
     NOT_NULL_FIELDS,
@@ -360,6 +363,7 @@ class DjangoUndoStore:
         )
         columns = {"updated_at"}
         touched = []
+        status_restored = []
         for model in models:
             for name, value in changes[model.id].items():
                 if name not in RESTORABLE_FIELDS:
@@ -370,6 +374,20 @@ class DjangoUndoStore:
                     value = UUID(str(value))
                 setattr(model, name, value)
                 columns.add(name)
+                if name == "lead_status":
+                    # The follow-up date belonged to the status the import
+                    # set, so it goes back with it.
+                    model.status_follow_up_note = None
+                    model.status_follow_up_due_at = None
+                    model.status_follow_up_set_at = None
+                    columns.update(
+                        {
+                            "status_follow_up_note",
+                            "status_follow_up_due_at",
+                            "status_follow_up_set_at",
+                        }
+                    )
+                    status_restored.append(model.id)
             # bulk_update does not run auto_now, so it is set here.
             model.updated_at = now
             touched.append(model)
@@ -377,6 +395,10 @@ class DjangoUndoStore:
             DjangoLeadModel.objects.bulk_update(touched, sorted(columns), batch_size=500)
             # bulk_update sends no signal: one bump for the whole batch.
             count_cache.bump_affected(self._company_id, count_cache.LEADS)
+            if status_restored:
+                DjangoLeadAttentionRepository(company_id=self._company_id).recompute(
+                    status_restored
+                )
         return len(touched)
 
 

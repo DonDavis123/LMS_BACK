@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from src.modules.shared.application.services.duplicate_guard import DuplicateGuard
@@ -5,8 +6,12 @@ from src.modules.leads.application.dto.create_lead_dto import CreateLeadDTO
 from src.modules.leads.application.interfaces.lead_repository import LeadRepository
 from src.modules.leads.domain.entities.lead import Lead
 from src.modules.leads.domain.entities.option_text import option_text
+from src.modules.leads.domain.services.default_follow_up import default_follow_up_due_at
 from src.modules.picklists.application.interfaces.picklist_repository import PicklistRepository
-from src.modules.picklists.application.services.option_validation import resolve_option_value
+from src.modules.picklists.application.services.option_validation import (
+    option_requires_due_date,
+    resolve_option_value,
+)
 from src.modules.users.application.interfaces.user_repository import UserRepository
 from src.modules.users.domain.entities.role import is_owner_role
 from src.modules.shared.application.services.restricted_actor import is_restricted_actor
@@ -107,6 +112,18 @@ class CreateLeadUseCase:
 
         def creation():
             saved = self.lead_repository.save(lead)
+            # Created with a status that asks for a follow-up date, but nobody
+            # was asked for one: it gets the default.
+            if self.picklist_repository is not None and option_requires_due_date(
+                self.picklist_repository, "leads", "lead_status", saved.lead_status
+            ):
+                now = datetime.now(timezone.utc)
+                self.lead_repository.set_status_follow_up(
+                    saved.id,
+                    note=None,
+                    due_at=default_follow_up_due_at(now),
+                    set_at=now,
+                )
             self.timeline_recorder.record(event_type="LEAD_CREATED", actor_id=current_user_id, message=f"Lead {saved.name} was created.", metadata={"lead_id": str(saved.id), "name": saved.name}, targets=[("LEAD", saved.id)])
             return saved
         return self.transaction_manager.execute(creation)

@@ -46,6 +46,8 @@ from src.modules.leads.application.services.lead_import_conversion import (
     record_conversion,
 )
 from src.modules.leads.application.services.lead_import_finalize import finalize_job
+from src.modules.leads.domain.services.default_follow_up import default_follow_up_due_at
+from src.modules.picklists.application.services.option_validation import values_requiring_due_date
 from src.modules.leads.application.services.lead_import_mapping import mapping_to_columns
 from src.modules.leads.application.services.lead_import_options import ImportOptions
 from src.modules.leads.application.services.lead_import_pipeline import (
@@ -535,6 +537,14 @@ def _apply_outcomes(job, outcomes, context, runtime) -> _Applied:
         else:  # duplicate skipped, excluded
             results[outcome.row_number] = (RESULT_SKIPPED, None)
 
+    # A status that asks for a follow-up date gets the default one, because a
+    # file has no way to pick a date per row.
+    now = datetime.now(timezone.utc)
+    default_due = default_follow_up_due_at(now)
+    due_statuses = values_requiring_due_date(
+        runtime.picklist_repository, "leads", "lead_status"
+    )
+
     # New leads, in one bulk insert.
     new_leads = []
     for outcome in to_create:
@@ -544,6 +554,9 @@ def _apply_outcomes(job, outcomes, context, runtime) -> _Applied:
                 RESULT_FAILED, "No owner could be assigned to this row.",
             )
             continue
+        if option_text(lead.lead_status).casefold() in due_statuses:
+            lead.status_follow_up_due_at = default_due
+            lead.status_follow_up_set_at = now
         new_leads.append(lead)
         results[outcome.row_number] = (RESULT_CREATED, None)
     lead_repository.bulk_create_for_import(new_leads, job.id)
@@ -597,6 +610,20 @@ def _apply_outcomes(job, outcomes, context, runtime) -> _Applied:
             changes.setdefault(lead_id, {}).update(changed)
             results[outcome.row_number] = (RESULT_UPDATED, None)
         lead_repository.bulk_update_fields(changes)
+        # A new status starts with a clean slate: the old follow-up goes, and
+        # a status that asks for a date gets the default one.
+        lead_repository.bulk_set_status_follow_up(
+            {
+                lead_id: (
+                    default_due
+                    if option_text(values["lead_status"]).casefold() in due_statuses
+                    else None
+                )
+                for lead_id, values in changes.items()
+                if "lead_status" in values
+            },
+            set_at=now,
+        )
         applied_values = {
             str(changed_id): {
                 key: to_jsonable(option_text(value)) for key, value in values.items()

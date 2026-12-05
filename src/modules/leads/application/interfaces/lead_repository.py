@@ -30,6 +30,18 @@ class LeadRepository(ABC):
         pass
 
     @abstractmethod
+    def bulk_set_status_follow_up(
+        self,
+        due_by_lead: dict[UUID, datetime | None],
+        *,
+        set_at: datetime,
+    ) -> int:
+        """Give each lead ``{lead_id: due date}`` as its follow-up (``None``
+        clears it), with no note, in as few queries as possible, then refresh
+        their next-action deadlines. Returns how many leads were touched."""
+        pass
+
+    @abstractmethod
     def get_all(self) -> list[Lead]:
         pass
 
