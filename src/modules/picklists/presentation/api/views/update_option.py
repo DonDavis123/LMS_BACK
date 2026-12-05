@@ -37,6 +37,7 @@ class UpdatePicklistOptionView(APIView):
                 is_active=data.get("is_active", _UNSET),
                 color=data.get("color", _UNSET),
                 stops_inactivity_alerts=data.get("stops_inactivity_alerts", _UNSET),
+                requires_due_date=data.get("requires_due_date", _UNSET),
             )
         except ValueError as error:
             return error_response(error)
@@ -51,6 +52,7 @@ class UpdatePicklistOptionView(APIView):
                     "is_system": option.is_system,
                     "color": option.color,
                     "stops_inactivity_alerts": option.stops_inactivity_alerts,
+                    "requires_due_date": option.requires_due_date,
                     "usage_count": None,
                 }
             ).data,

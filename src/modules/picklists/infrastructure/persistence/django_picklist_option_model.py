@@ -33,6 +33,10 @@ class DjangoPicklistOptionModel(models.Model):
     # raises a "no action" alert. Lives on the option, so renaming keeps it.
     stops_inactivity_alerts = models.BooleanField(default=False)
 
+    # Only meaningful for leads / lead_status: moving a lead into this status
+    # must come with a next due date.
+    requires_due_date = models.BooleanField(default=False)
+
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     is_system = models.BooleanField(default=False)

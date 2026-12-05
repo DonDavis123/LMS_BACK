@@ -307,7 +307,12 @@ class LeadsUseCompanyOptionsTests(PicklistTestCase):
         self.add(self.sa, "lead_status", "Demo Booked")
         url = f"/api/leads/{lead.id}/update/"
 
-        ok = self.sa.patch(url, {"lead_status": "Demo Booked"}, format="json")
+        # A new status asks for a next due date unless an admin turns that off.
+        ok = self.sa.patch(
+            url,
+            {"lead_status": "Demo Booked", "next_due_date": "2999-01-01"},
+            format="json",
+        )
         self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.content)
         lead.refresh_from_db()
         self.assertEqual(lead.lead_status, "Demo Booked")

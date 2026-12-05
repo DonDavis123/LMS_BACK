@@ -35,6 +35,7 @@ class CreatePicklistOptionView(APIView):
                 stops_inactivity_alerts=serializer.validated_data.get(
                     "stops_inactivity_alerts"
                 ),
+                requires_due_date=serializer.validated_data.get("requires_due_date"),
             )
         except ValueError as error:
             return error_response(error)
@@ -49,6 +50,7 @@ class CreatePicklistOptionView(APIView):
                     "is_system": option.is_system,
                     "color": option.color,
                     "stops_inactivity_alerts": option.stops_inactivity_alerts,
+                    "requires_due_date": option.requires_due_date,
                     "usage_count": 0,
                 }
             ).data,

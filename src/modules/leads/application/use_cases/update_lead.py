@@ -6,7 +6,10 @@ from src.modules.leads.application.dto.update_lead import UpdateLeadDTO, _UNSET
 from src.modules.leads.application.interfaces.lead_repository import LeadRepository
 from src.modules.leads.domain.entities.option_text import option_text
 from src.modules.picklists.application.interfaces.picklist_repository import PicklistRepository
-from src.modules.picklists.application.services.option_validation import resolve_option_value
+from src.modules.picklists.application.services.option_validation import (
+    option_requires_due_date,
+    resolve_option_value,
+)
 from src.modules.users.application.interfaces.user_repository import UserRepository
 from src.modules.users.domain.entities.role import is_owner_role
 from src.modules.shared.application.services.restricted_actor import is_restricted_actor
@@ -49,6 +52,31 @@ class UpdateLeadUseCase:
             self.picklist_repository, "leads", field, value, current_value=current_value
         )
 
+    def _ensure_due_date_given(self, data: UpdateLeadDTO, existing_lead, chosen: dict) -> None:
+        """A status the company marked "requires due date" needs a next due date.
+
+        Applies when the lead moves into that status without a date, and when
+        a date is explicitly cleared while the lead stays in it.
+        """
+        if self.picklist_repository is None:
+            return
+        new_status = chosen.get("lead_status")
+        status_changing = (
+            new_status is not None
+            and new_status.casefold() != option_text(existing_lead.lead_status).casefold()
+        )
+        date_missing = data.next_due_date is _UNSET or data.next_due_date is None
+        date_cleared = data.next_due_date is None
+        if not ((status_changing and date_missing) or date_cleared):
+            return
+        status = new_status if new_status is not None else existing_lead.lead_status
+        if option_requires_due_date(
+            self.picklist_repository, "leads", "lead_status", status
+        ):
+            raise ValueError(
+                f'A next due date is required for the "{option_text(status)}" status.'
+            )
+
     def execute(self, data: UpdateLeadDTO, current_user_id=None):
         existing_lead = self.lead_repository.get_by_id(data.lead_id)
         if existing_lead is None:
@@ -83,6 +111,8 @@ class UpdateLeadUseCase:
             for field in ("lead_source", "lead_status", "industry", "rating")
             if getattr(data, field) is not _UNSET
         }
+
+        self._ensure_due_date_given(data, existing_lead, chosen)
 
         if self.duplicate_guard is not None:
             self.duplicate_guard.ensure_unique(

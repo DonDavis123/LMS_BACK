@@ -13,6 +13,7 @@ class PicklistOptionDTO:
     usage_count: int | None = None
     color: str = ""
     stops_inactivity_alerts: bool = False
+    requires_due_date: bool = False
 
 
 @dataclass(frozen=True)

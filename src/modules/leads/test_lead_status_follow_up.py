@@ -10,6 +10,9 @@ from src.modules.leads.infrastructure.persistence.django_lead_attention_reposito
 from src.modules.leads.infrastructure.persistence.django_lead_model import (
     DjangoLeadModel,
 )
+from src.modules.picklists.infrastructure.persistence.django_picklist_option_model import (
+    DjangoPicklistOptionModel,
+)
 from src.modules.shared.tests.tenancy.factories import default_test_company
 from src.modules.tasks.infrastructure.persistence.models import DjangoTaskModel
 from src.modules.users.infrastructure.persistence.models import User
@@ -36,6 +39,13 @@ class LeadStatusFollowUpApiTests(APITestCase):
         return self.client.patch(
             f"/api/leads/{self.lead.id}/update/", payload, format="json"
         )
+
+    def _set_requires_due_date(self, status_value: str, flag: bool) -> None:
+        updated = DjangoPicklistOptionModel.objects.filter(
+            company=self.company, module="leads", field="lead_status",
+            value__iexact=status_value,
+        ).update(requires_due_date=flag)
+        self.assertEqual(updated, 1)
 
     def _lead(self) -> DjangoLeadModel:
         return DjangoLeadModel.objects.get(pk=self.lead.pk)
@@ -75,6 +85,8 @@ class LeadStatusFollowUpApiTests(APITestCase):
     def test_next_status_change_clears_the_old_follow_up(self):
         due = timezone.now() + timedelta(days=5)
         self._patch(lead_status="Contacted", next_due_date=due.isoformat())
+        # This company does not ask for a date on Pre-Qualified.
+        self._set_requires_due_date("Pre-Qualified", False)
         self._patch(lead_status="Pre-Qualified")
         lead = self._lead()
         self.assertIsNone(lead.status_follow_up_due_at)
@@ -83,7 +95,8 @@ class LeadStatusFollowUpApiTests(APITestCase):
         self.assertIsNone(lead.next_action_due_at)
 
     def test_unchanged_status_can_update_the_follow_up(self):
-        self._patch(lead_status="Contacted")
+        due = timezone.now() + timedelta(days=5)
+        self._patch(lead_status="Contacted", next_due_date=due.isoformat())
         due = timezone.now() + timedelta(days=2)
         response = self._patch(
             lead_status="Contacted",
@@ -129,3 +142,49 @@ class LeadStatusFollowUpApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.assertEqual(response.data["status_follow_up_note"], "Ring Monday")
         self.assertIsNotNone(response.data["status_follow_up_due_at"])
+
+
+    # -- required due date -------------------------------------------------
+
+    def test_status_that_requires_a_due_date_rejects_a_change_without_one(self):
+        response = self._patch(lead_status="Contacted")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("due date", str(response.content).lower())
+        # Nothing was changed.
+        self.assertEqual(self._lead().lead_status, "None")
+
+    def test_null_due_date_is_rejected_when_the_status_requires_one(self):
+        response = self._patch(lead_status="Contacted", next_due_date=None)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_status_that_does_not_require_a_due_date_can_change_without_one(self):
+        self._patch(
+            lead_status="Contacted",
+            next_due_date=(timezone.now() + timedelta(days=1)).isoformat(),
+        )
+        self._set_requires_due_date("Pre-Qualified", False)
+        response = self._patch(lead_status="Pre-Qualified")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(self._lead().lead_status, "Pre-Qualified")
+
+    def test_closing_statuses_do_not_require_a_due_date_by_default(self):
+        for closing in ("Closed", "Lost Lead", "Junk Lead", "Not Qualified"):
+            response = self._patch(lead_status=closing)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+    def test_other_edits_do_not_need_a_due_date(self):
+        due = timezone.now() + timedelta(days=3)
+        self._patch(lead_status="Contacted", next_due_date=due.isoformat())
+        response = self._patch(title="Director")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        # Re-sending the same status keeps the follow-up and asks for nothing.
+        response = self._patch(lead_status="Contacted")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertIsNotNone(self._lead().status_follow_up_due_at)
+
+    def test_due_date_cannot_be_cleared_while_the_status_requires_it(self):
+        due = timezone.now() + timedelta(days=3)
+        self._patch(lead_status="Contacted", next_due_date=due.isoformat())
+        response = self._patch(lead_status="Contacted", next_due_date=None)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIsNotNone(self._lead().status_follow_up_due_at)

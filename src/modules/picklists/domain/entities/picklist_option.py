@@ -12,6 +12,25 @@ INACTIVITY_FIELD = "lead_status"
 DEFAULT_STOPPING_STATUSES = ("Junk Lead", "Lost Lead", "Not Qualified", "Closed")
 
 
+# Where the "requires due date" flag applies; elsewhere it is ignored.
+FOLLOW_UP_MODULE = "leads"
+FOLLOW_UP_FIELD = "lead_status"
+
+
+def normalize_requires_due_date(raw: object, module: str, field: str) -> bool:
+    """Validate the flag; it is stored as False outside leads / lead_status.
+
+    ``None`` (not sent) means "use the default": a new lead status asks for a
+    next due date unless the admin turns that off.
+    """
+    is_lead_status = (module, field) == (FOLLOW_UP_MODULE, FOLLOW_UP_FIELD)
+    if raw is None:
+        return is_lead_status
+    if not isinstance(raw, bool):
+        raise ValueError("requires_due_date must be true or false.")
+    return raw if is_lead_status else False
+
+
 def normalize_stops_inactivity_alerts(raw: object, module: str, field: str) -> bool:
     """Validate the flag; it is stored as False outside leads / lead_status."""
     if raw is None:
@@ -69,6 +88,7 @@ class PicklistOption:
     updated_at: datetime
     color: str = ""
     stops_inactivity_alerts: bool = False
+    requires_due_date: bool = False
 
     @classmethod
     def create(
@@ -80,6 +100,7 @@ class PicklistOption:
         is_system: bool = False,
         color: str = "",
         stops_inactivity_alerts: bool = False,
+        requires_due_date: bool = False,
     ) -> "PicklistOption":
         now = datetime.now(timezone.utc)
         return cls(
@@ -94,6 +115,7 @@ class PicklistOption:
             updated_at=now,
             color=color,
             stops_inactivity_alerts=stops_inactivity_alerts,
+            requires_due_date=requires_due_date,
         )
 
     def _ensure_editable(self) -> None:
@@ -113,6 +135,10 @@ class PicklistOption:
     def set_stops_inactivity_alerts(self, flag: bool) -> None:
         self._ensure_editable()
         self.stops_inactivity_alerts = flag
+
+    def set_requires_due_date(self, flag: bool) -> None:
+        self._ensure_editable()
+        self.requires_due_date = flag
 
     def deactivate(self) -> None:
         self._ensure_editable()

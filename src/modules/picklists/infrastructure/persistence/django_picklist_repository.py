@@ -8,6 +8,8 @@ from src.modules.picklists.application.interfaces.picklist_repository import (
 )
 from src.modules.picklists.domain.entities.picklist_option import (
     DEFAULT_STOPPING_STATUSES,
+    FOLLOW_UP_FIELD,
+    FOLLOW_UP_MODULE,
     INACTIVITY_FIELD,
     INACTIVITY_MODULE,
 )
@@ -56,6 +58,14 @@ class DjangoPicklistRepository(PicklistRepository):
                             module == INACTIVITY_MODULE
                             and definition.key == INACTIVITY_FIELD
                             and value.casefold() in stopping
+                        ),
+                        # Every working status asks for a next due date; the
+                        # "dead" ones and the built-in "None" do not.
+                        requires_due_date=(
+                            module == FOLLOW_UP_MODULE
+                            and definition.key == FOLLOW_UP_FIELD
+                            and value != SYSTEM_VALUE
+                            and value.casefold() not in stopping
                         ),
                     )
                     for position, value in enumerate(definition.default_values)
@@ -114,6 +124,7 @@ class DjangoPicklistRepository(PicklistRepository):
                 "is_system": option.is_system,
                 "color": option.color,
                 "stops_inactivity_alerts": option.stops_inactivity_alerts,
+                "requires_due_date": option.requires_due_date,
             },
         )
         return self._to_domain(model)
@@ -151,4 +162,5 @@ class DjangoPicklistRepository(PicklistRepository):
             updated_at=model.updated_at,
             color=model.color,
             stops_inactivity_alerts=model.stops_inactivity_alerts,
+            requires_due_date=model.requires_due_date,
         )

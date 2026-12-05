@@ -12,6 +12,7 @@ from src.modules.picklists.domain.entities.picklist_option import (
     PicklistOption,
     normalize_option_color,
     normalize_option_value,
+    normalize_requires_due_date,
     normalize_stops_inactivity_alerts,
 )
 from src.modules.shared.application.interfaces.transaction_manager import (
@@ -22,7 +23,7 @@ _UNSET = object()
 
 
 class UpdatePicklistOptionUseCase:
-    """Rename an option, change its colour and/or show or hide it."""
+    """Rename an option, change its colour / flags and/or show or hide it."""
 
     def __init__(
         self,
@@ -43,6 +44,7 @@ class UpdatePicklistOptionUseCase:
         is_active: bool | object = _UNSET,
         color: str | None | object = _UNSET,
         stops_inactivity_alerts: bool | object = _UNSET,
+        requires_due_date: bool | object = _UNSET,
     ) -> PicklistOption:
         option = self.picklist_repository.get_by_id(option_id)
         if option is None:
@@ -76,6 +78,13 @@ class UpdatePicklistOptionUseCase:
             if new_flag != option.stops_inactivity_alerts:
                 option.set_stops_inactivity_alerts(new_flag)
                 flag_changed = True
+
+        if requires_due_date is not _UNSET:
+            new_requires = normalize_requires_due_date(
+                requires_due_date, option.module, option.field
+            )
+            if new_requires != option.requires_due_date:
+                option.set_requires_due_date(new_requires)
 
         if is_active is not _UNSET:
             if is_active:

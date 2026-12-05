@@ -44,3 +44,13 @@ def resolve_option_value(
             "Choose another option."
         )
     raise ValueError(f'"{text}" is not a valid option for {definition.label}.')
+
+
+def option_requires_due_date(
+    repository: PicklistRepository, module: str, field: str, value: str | None
+) -> bool:
+    """Does choosing ``value`` ask for a next due date? (admin-set, per option)"""
+    if value is None or not str(value).strip():
+        return False
+    option = repository.find_by_value(module, field, " ".join(str(value).split()))
+    return option is not None and option.requires_due_date
