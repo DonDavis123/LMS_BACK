@@ -63,3 +63,13 @@ class TaskRepository(ABC):
     def count_awaiting_verification(self) -> int:
         """Count active tasks that are Completed but not yet verified."""
         pass
+
+    @abstractmethod
+    def count_blocking_for_lead(self, lead_id: UUID) -> tuple[int, int]:
+        """Return ``(unfinished, awaiting_verification)`` for a lead's tasks.
+
+        Only active (not deleted) tasks linked to ``lead_id`` are counted.
+        *unfinished* are tasks whose status is not Completed;
+        *awaiting_verification* are Completed tasks no admin has verified yet.
+        """
+        pass

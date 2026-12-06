@@ -66,6 +66,7 @@ def get_update_lead_use_case(ctx: TenantContext) -> UpdateLeadUseCase:
         DjangoTransactionManager(),
         picklist_repository=DjangoPicklistRepository(company_id=ctx.company_id),
         duplicate_guard=DuplicateGuard(DjangoContactPointDirectory(company_id=ctx.company_id), hide_record_names=ctx.is_restricted),
+        task_repository=DjangoTaskRepository(company_id=ctx.company_id),
     )
 
 def get_leads_use_case(ctx: TenantContext) -> GetLeadsUseCase:
@@ -114,11 +115,11 @@ def get_delete_lead_use_case(ctx: TenantContext) -> DeleteLeadUseCase:
 
 
 def get_convert_lead_use_case(ctx: TenantContext) -> ConvertLeadUseCase:
-    return ConvertLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoUserRepository(company_id=ctx.company_id), DjangoTransactionManager(), recorder(ctx), deal_repository=DjangoDealRepository(company_id=ctx.company_id))
+    return ConvertLeadUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoUserRepository(company_id=ctx.company_id), DjangoTransactionManager(), recorder(ctx), deal_repository=DjangoDealRepository(company_id=ctx.company_id), task_repository=DjangoTaskRepository(company_id=ctx.company_id))
 
 
 def get_conversion_check_use_case(ctx: TenantContext) -> ConversionCheckUseCase:
-    return ConversionCheckUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id))
+    return ConversionCheckUseCase(DjangoLeadRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), DjangoAccountRepository(company_id=ctx.company_id), DjangoContactRepository(company_id=ctx.company_id, visible_to_user_id=ctx.visibility_user_id), task_repository=DjangoTaskRepository(company_id=ctx.company_id))
 
 
 # --- Lead import (review steps) -------------------------------------------

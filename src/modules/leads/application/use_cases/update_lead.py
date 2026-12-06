@@ -4,7 +4,12 @@ from src.modules.shared.application.dto.contact_point_match import RECORD_LEAD
 from src.modules.shared.application.services.duplicate_guard import DuplicateGuard
 from src.modules.leads.application.dto.update_lead import UpdateLeadDTO, _UNSET
 from src.modules.leads.application.interfaces.lead_repository import LeadRepository
+from src.modules.leads.application.services.lead_task_gate import (
+    ensure_tasks_cleared,
+    is_closed_status,
+)
 from src.modules.leads.domain.entities.option_text import option_text
+from src.modules.tasks.application.interfaces.task_repository import TaskRepository
 from src.modules.picklists.application.interfaces.picklist_repository import PicklistRepository
 from src.modules.picklists.application.services.option_validation import (
     option_requires_due_date,
@@ -31,6 +36,7 @@ class UpdateLeadUseCase:
         transaction_manager: TransactionManager,
         picklist_repository: PicklistRepository | None = None,
         duplicate_guard: DuplicateGuard | None = None,
+        task_repository: TaskRepository | None = None,
     ):
         self.lead_repository = lead_repository
         self.user_repository = user_repository
@@ -41,6 +47,9 @@ class UpdateLeadUseCase:
         self.picklist_repository = picklist_repository
         # An email / phone may only belong to one lead, contact or account.
         self.duplicate_guard = duplicate_guard
+        # Used to refuse closing a lead that still has unfinished or
+        # unverified tasks.
+        self.task_repository = task_repository
 
     def _option(self, field: str, value, current_value):
         value = option_text(value)
@@ -113,6 +122,15 @@ class UpdateLeadUseCase:
         }
 
         self._ensure_due_date_given(data, existing_lead, chosen)
+
+        # A lead with unfinished or unverified tasks cannot be closed.
+        new_status = chosen.get("lead_status")
+        if (
+            new_status is not None
+            and is_closed_status(new_status)
+            and not is_closed_status(existing_lead.lead_status)
+        ):
+            ensure_tasks_cleared(self.task_repository, existing_lead.id, "closed")
 
         if self.duplicate_guard is not None:
             self.duplicate_guard.ensure_unique(

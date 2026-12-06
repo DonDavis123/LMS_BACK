@@ -28,7 +28,13 @@ from src.modules.leads.application.services.lead_conversion import (
     has_company_name,
     link_contact_to_account,
 )
+from src.modules.leads.application.services.lead_task_gate import (
+    ensure_tasks_cleared,
+)
 from src.modules.leads.domain.entities.option_text import option_text
+from src.modules.tasks.application.interfaces.task_repository import (
+    TaskRepository,
+)
 
 from src.modules.leads.application.dto.convert_lead import (
     ConvertDealDTO,
@@ -61,6 +67,7 @@ class ConvertLeadUseCase:
         transaction_manager: TransactionManager,
         timeline_recorder: TimelineRecorder,
         deal_repository: DealRepository | None = None,
+        task_repository: TaskRepository | None = None,
     ):
         self.lead_repository = lead_repository
         self.account_repository = account_repository
@@ -70,6 +77,9 @@ class ConvertLeadUseCase:
         self.timeline_recorder = timeline_recorder
         # Only needed when a conversion creates a deal.
         self.deal_repository = deal_repository
+        # Used to refuse converting a lead that still has unfinished or
+        # unverified tasks.
+        self.task_repository = task_repository
 
     def execute(
         self,
@@ -99,6 +109,9 @@ class ConvertLeadUseCase:
             raise ValueError(
                 "Lead is already converted."
             )
+
+        # A lead with unfinished or unverified tasks cannot be converted.
+        ensure_tasks_cleared(self.task_repository, lead.id, "converted")
 
         # --------------------------------------------------
         # 2. Validate Lead owner

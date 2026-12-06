@@ -12,6 +12,12 @@ from src.modules.leads.application.dto.conversion_check import (
 from src.modules.leads.application.interfaces.lead_repository import (
     LeadRepository,
 )
+from src.modules.leads.application.services.lead_task_gate import (
+    ensure_tasks_cleared,
+)
+from src.modules.tasks.application.interfaces.task_repository import (
+    TaskRepository,
+)
 
 
 class ConversionCheckUseCase:
@@ -21,10 +27,12 @@ class ConversionCheckUseCase:
         lead_repository: LeadRepository,
         account_repository: AccountRepository,
         contact_repository: ContactRepository,
+        task_repository: TaskRepository | None = None,
     ):
         self.lead_repository = lead_repository
         self.account_repository = account_repository
         self.contact_repository = contact_repository
+        self.task_repository = task_repository
 
     def execute(
         self,
@@ -49,6 +57,10 @@ class ConversionCheckUseCase:
             raise ValueError(
                 "Lead is already converted."
             )
+
+        # Fail early (before the user fills the conversion form) when the
+        # lead still has unfinished or unverified tasks.
+        ensure_tasks_cleared(self.task_repository, lead.id, "converted")
 
         # Account matching is meaningful only when the Lead has a
         # company name. A company-less Lead can be converted as a

@@ -623,6 +623,21 @@ class DjangoTaskRepository(TaskRepository):
             verified_at__isnull=True,
         ).count()
 
+    def count_blocking_for_lead(self, lead_id: UUID) -> tuple[int, int]:
+        # Deliberately not restricted by the caller's visibility: every
+        # task linked to the lead counts, whoever owns it.
+        tasks = DjangoTaskModel.objects.filter(
+            company_id=self._company_id,
+            lead_id=lead_id,
+            is_deleted=False,
+        )
+        unfinished = tasks.exclude(status=TaskStatus.COMPLETED.value).count()
+        awaiting = tasks.filter(
+            status=TaskStatus.COMPLETED.value,
+            verified_at__isnull=True,
+        ).count()
+        return unfinished, awaiting
+
     @staticmethod
     def _to_dto(model: DjangoTaskModel) -> GetTaskDTO:
         return GetTaskDTO(
