@@ -5,6 +5,9 @@ from datetime import datetime, timezone as dt_timezone
 import requests
 from django.utils.dateparse import parse_datetime
 
+from src.modules.whatsapp.application.interfaces.keyword_provider import (
+    ConversationKeywordLookup,
+)
 from src.modules.whatsapp.application.interfaces.provider_client import (
     ProviderAuthError,
     ProviderChat,
@@ -24,9 +27,10 @@ LIST_PATH = "/api/external/whatsapp-leads/"
 SYNC_PATH = "/api/external/whatsapp-leads/sync/"
 SYNC_TIMEOUT = (5, 20)  # (connect, read) seconds
 RETRY_DELAYS = (1, 3)  # seconds before retry 1 and retry 2
+MAX_KEYWORD_PAGES = 100  # pages walked for one keyword
 
 
-class HttpProviderClient(WhatsappProviderClient):
+class HttpProviderClient(WhatsappProviderClient, ConversationKeywordLookup):
     """GET {base}/api/external/whatsapp-leads/?page=1 with header x-api-key.
 
     Messages are fixed strings: neither the key nor the provider's response
@@ -78,6 +82,60 @@ class HttpProviderClient(WhatsappProviderClient):
 
     def trigger_sync(self, base_url: str, api_key: str) -> None:
         self._request("POST", base_url.rstrip("/") + SYNC_PATH, api_key)
+
+    # ------------------------------------------------------- keyword filter
+
+    def conversation_ids_for_keyword(
+        self, base_url: str, api_key: str, keyword: str
+    ) -> frozenset[str]:
+        """Every conversation id the provider lists under ``keyword``.
+
+        Never a partial set: a bulk "select all matching" would silently miss
+        chats. Beyond MAX_KEYWORD_PAGES pages it raises instead.
+        """
+        wanted = keyword.strip().lower()
+        url = base_url.rstrip("/") + LIST_PATH
+        ids: set[str] = set()
+        for number in range(1, MAX_KEYWORD_PAGES + 1):
+            response = self._request(
+                "GET", url, api_key, params={"keyword": keyword, "page": number}
+            )
+            try:
+                body = response.json()
+            except ValueError:
+                raise ProviderError("The provider answer was not JSON.") from None
+            # Checks the shape and reads the pagination; the rows come from the
+            # raw body because ProviderChat does not carry "keywords".
+            page = self._parse_page(body, number)
+            for row in body["data"]:
+                conversation_id = self._keyword_row_id(row, wanted)
+                if conversation_id:
+                    ids.add(conversation_id)
+            if number >= page.pages:
+                return frozenset(ids)
+        raise ProviderError("The provider has too many results for this keyword.")
+
+    @classmethod
+    def _keyword_row_id(cls, row, wanted: str) -> str:
+        """The row's conversation_id, or "" when it is invalid (same rules as
+        _parse_page) or does not carry the keyword.
+
+        A provider that ignores ?keyword= returns every chat; each row's
+        "keywords" list then tells them apart. A row without that list is kept.
+        """
+        if not isinstance(row, dict):
+            return ""
+        conversation_id = cls._text(row.get("conversation_id"))
+        if not conversation_id or not cls._text(row.get("phone_full")):
+            return ""
+        keywords = row.get("keywords")
+        if isinstance(keywords, list):
+            carried = {
+                item.strip().lower() for item in keywords if isinstance(item, str)
+            }
+            if wanted not in carried:
+                return ""
+        return conversation_id
 
     @staticmethod
     def _request(method: str, url: str, api_key: str, params=None):

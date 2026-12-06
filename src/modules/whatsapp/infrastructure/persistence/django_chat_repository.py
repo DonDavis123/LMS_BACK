@@ -14,10 +14,12 @@ from src.modules.whatsapp.application.dto.inbox_dto import (
     InboxPage,
     InboxQuery,
 )
-
 from src.modules.whatsapp.application.interfaces.chat_repository import (
     ChatAlreadyExistsError,
     WhatsappChatRepository,
+)
+from src.modules.whatsapp.application.interfaces.keyword_provider import (
+    KEYWORD_NOT_RESOLVED,
 )
 from src.modules.whatsapp.domain.entities.whatsapp_chat import (
     ChatState,
@@ -153,9 +155,14 @@ class DjangoWhatsappChatRepository(WhatsappChatRepository):
         )
 
     def counts_by_state(
-        self, date_from: date | None = None, date_to: date | None = None
+        self,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        conversation_ids: Sequence[str] | None = None,
     ) -> dict[ChatState, int]:
         queryset = _within_dates(self._queryset(), date_from, date_to)
+        if conversation_ids is not None:
+            queryset = queryset.filter(conversation_id__in=list(conversation_ids))
         rows = queryset.values("state").annotate(total=Count("id"))
         counts = {state: 0 for state in ChatState}
         for row in rows:
@@ -171,6 +178,10 @@ class DjangoWhatsappChatRepository(WhatsappChatRepository):
                 date_from=selection.filters.date_from,
                 date_to=selection.filters.date_to,
                 possible_duplicate=selection.filters.possible_duplicate,
+                # Without these a bulk action would touch chats the user
+                # cannot see under the keyword they picked.
+                keyword=selection.filters.keyword,
+                conversation_ids=selection.filters.conversation_ids,
             )
             queryset = self._apply_filters(self._queryset(), filters)
             if selection.excluded_ids:
@@ -208,6 +219,14 @@ class DjangoWhatsappChatRepository(WhatsappChatRepository):
         queryset = _within_dates(queryset, filters.date_from, filters.date_to)
         if filters.possible_duplicate:
             queryset = queryset.filter(matched_record_type="lead")
+        if filters.conversation_ids is not None:
+            queryset = queryset.filter(
+                conversation_id__in=list(filters.conversation_ids)
+            )
+        elif filters.keyword.strip():
+            # A keyword that was never resolved must not silently match every
+            # chat (a bulk "select all matching" would then act on all of them).
+            raise ValueError(KEYWORD_NOT_RESOLVED)
         return queryset
 
     @classmethod

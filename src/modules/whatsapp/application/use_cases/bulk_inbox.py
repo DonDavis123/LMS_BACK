@@ -151,6 +151,7 @@ def _snapshot(selection: BulkSelection, settings: BulkSettings) -> dict:
             "date_from": filters.date_from.isoformat() if filters.date_from else None,
             "date_to": filters.date_to.isoformat() if filters.date_to else None,
             "possible_duplicate": filters.possible_duplicate,
+            "keyword": filters.keyword,
         },
         "settings": {
             "owner_id": str(settings.owner_id) if settings.owner_id else None,

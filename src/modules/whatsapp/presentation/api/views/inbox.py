@@ -1,3 +1,5 @@
+import dataclasses
+
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -16,6 +18,8 @@ from ..dependencies.whatsapp_dependencies import (
     get_approve_chat_use_case,
     get_inbox_chat_use_case,
     get_inbox_summary_use_case,
+    get_keyword_catalog,
+    get_keyword_filter_resolver,
     get_list_inbox_use_case,
     get_merge_chat_use_case,
     get_reject_chat_use_case,
@@ -25,10 +29,11 @@ from ..serializers.inbox import (
     ApproveBodySerializer,
     InboxQuerySerializer,
     InboxRowSerializer,
+    KeywordOptionSerializer,
     MergeBodySerializer,
     RejectBodySerializer,
 )
-from ._common import failure
+from ._common import KEYWORD_ERRORS, failure
 
 PERMISSIONS = [IsAuthenticated, IsCompanyUser, IsWhatsappManager, IsWhatsappEnabled]
 
@@ -44,15 +49,45 @@ class InboxListView(APIView):
     def get(self, request):
         query = InboxQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        result = get_list_inbox_use_case(get_tenant_context(request)).execute(
-            query.to_query()
-        )
+        ctx = get_tenant_context(request)
+        inbox_query = query.to_query()
+        try:
+            # Resolved BEFORE the list runs: a failed lookup is an error, never
+            # a partial or an unfiltered list.
+            filters = get_keyword_filter_resolver(ctx).apply(inbox_query.filters)
+            inbox_query = dataclasses.replace(inbox_query, filters=filters)
+        except KEYWORD_ERRORS as error:
+            return failure(error)
+        result = get_list_inbox_use_case(ctx).execute(inbox_query)
         return Response(
             {
                 "results": InboxRowSerializer(result["results"], many=True).data,
                 "pagination": result["pagination"],
                 "counts": result["counts"],
             },
+            status=status.HTTP_200_OK,
+        )
+
+
+class InboxKeywordsView(APIView):
+    """The keyword chips of the inbox filter, from the faigen service.
+
+    The faigen key is global (FAIGEN_API_KEY). With FAIGEN_COMPANY_ID set only
+    that company gets options; every other company gets an empty list and the
+    service is not called. With it empty any company may use the key, which is
+    only safe while the LMS has a single company.
+    """
+
+    permission_classes = PERMISSIONS
+
+    def get(self, request):
+        ctx = get_tenant_context(request)
+        try:
+            options = get_keyword_catalog().list_keywords(ctx.company_id)
+        except KEYWORD_ERRORS as error:
+            return failure(error)
+        return Response(
+            {"results": KeywordOptionSerializer(options, many=True).data},
             status=status.HTTP_200_OK,
         )
 

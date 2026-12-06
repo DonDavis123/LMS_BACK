@@ -67,10 +67,15 @@ class WhatsappChatRepository(ABC):
 
     @abstractmethod
     def counts_by_state(
-        self, date_from: date | None = None, date_to: date | None = None
+        self,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        conversation_ids: Sequence[str] | None = None,
     ) -> dict[ChatState, int]:
         """Every state (0 when empty), from ONE grouped query. The optional
-        inclusive dates narrow it to chats whose first message is in range."""
+        inclusive dates narrow it to chats whose first message is in range;
+        ``conversation_ids`` to those conversations (None = no narrowing,
+        an empty sequence = nothing)."""
 
     @abstractmethod
     def select_for_bulk(self, selection: BulkSelection) -> list[BulkCandidate]:

@@ -43,6 +43,7 @@ class BulkSelectionSerializer(serializers.Serializer):
                 date_from=filters.get("date_from"),
                 date_to=filters.get("date_to"),
                 possible_duplicate=filters.get("possible_duplicate", False),
+                keyword=filters.get("keyword", "").strip(),
             ),
             excluded_ids=tuple(data.get("excluded_ids", ())) if select_all else (),
         )

@@ -17,6 +17,7 @@ class InboxFiltersSerializer(serializers.Serializer):
     date_from = serializers.DateField(required=False, allow_null=True)
     date_to = serializers.DateField(required=False, allow_null=True)
     possible_duplicate = serializers.BooleanField(required=False, default=False)
+    keyword = serializers.CharField(required=False, allow_blank=True, max_length=100)
 
     def validate(self, attrs):
         date_from, date_to = attrs.get("date_from"), attrs.get("date_to")
@@ -34,6 +35,7 @@ class InboxFiltersSerializer(serializers.Serializer):
             date_from=data.get("date_from"),
             date_to=data.get("date_to"),
             possible_duplicate=data.get("possible_duplicate", False),
+            keyword=data.get("keyword", "").strip(),
         )
 
 
@@ -61,6 +63,14 @@ class InboxQuerySerializer(InboxFiltersSerializer):
             # Too big a page is clamped, not refused.
             page_size=min(data.get("page_size", DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE),
         )
+
+
+class KeywordOptionSerializer(serializers.Serializer):
+    """Output: one chip of the keyword filter."""
+
+    keyword = serializers.CharField()
+    conversations = serializers.IntegerField()
+    last_matched_at = serializers.DateTimeField(allow_null=True)
 
 
 class _RecordSerializer(serializers.Serializer):

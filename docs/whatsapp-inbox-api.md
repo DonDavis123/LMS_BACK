@@ -54,7 +54,8 @@ Bulk undo also moves chats back to `PENDING` (see below). Every transition sets
 ### `GET /api/whatsapp/inbox/`
 Query: `state` (`pending|approved|rejected|merged|client`), `search` (phone, temp name or
 first message), `date_from`, `date_to` (ISO dates, inclusive, on `first_message_at`),
-`possible_duplicate=true`, `page`, `page_size` (default 25, max 100; larger is clamped).
+`possible_duplicate=true`, `keyword` (see [Keyword filter](#keyword-filter)), `page`,
+`page_size` (default 25, max 100; larger is clamped).
 Order: `first_message_at` newest first, then `id`.
 
 ```json
@@ -65,13 +66,60 @@ Order: `first_message_at` newest first, then `id`.
 }
 ```
 
-`counts` are the company's totals per state (one grouped query); they do **not** change
-with the filters, so the tabs keep their numbers.
+`counts` are the company's totals per state (one grouped query). They follow the date range
+and the `keyword` (so the tabs match the list) but not `state`, `search` or
+`possible_duplicate`, so the tabs keep their numbers.
+
+### `GET /api/whatsapp/inbox/keywords/`
+The keyword chips of the filter, from the faigen service (same permissions as the inbox):
+```json
+{"results": [{"keyword": "nri", "conversations": 11, "last_matched_at": "2026-12-04T20:11:15.283Z"}]}
+```
+Unconfigured options, blank and duplicate keywords are left out. Cached 5 minutes per company.
+
+| Status | When |
+|---|---|
+| `200 {"results": []}` | `FAIGEN_COMPANY_ID` is set and this is another company (the service is not called) |
+| `503` `"The keyword filter is not configured."` | `FAIGEN_API_KEY` or `FAIGEN_API_BASE_URL` is empty |
+| `502` `"The keyword service rejected its API key."` | the faigen service answered 401 / 403 |
+| `502` | any other faigen failure (timeout, HTTP error, unexpected answer) |
 
 ### `GET /api/whatsapp/inbox/summary/`
 `{"pending": 90, "approved": 20, "rejected": 12, "merged": 3, "client": 5}`
 
 ### `GET /api/whatsapp/inbox/<chat_id>/` → InboxRow
+
+## Keyword filter
+
+`?keyword=nri` (max 100 characters) narrows the inbox to the chats whose conversation carries
+that keyword. The server asks the company's own leads provider
+(`GET {provider_base_url}/api/external/whatsapp-leads/?keyword=nri&page=N`, with the company's
+stored key, every page) for the conversation ids, then filters the stored chats by them. The
+same `keyword` goes in the bulk `filters` object; it only matters with `select_all_matching`.
+
+* The ids are cached 45 seconds per company and keyword, so the list, bulk preview and bulk
+  execute see the same chats and `COUNT_CHANGED` is not triggered by the provider's data
+  changing in between. A failure is never cached.
+* A lookup that cannot be completed is an error, never a partial or an unfiltered list (a bulk
+  "select all matching" would otherwise miss or hit the wrong chats): `502` with a fixed message
+  (also when the provider has more than 100 pages for the keyword), `400`
+  `"WhatsApp is not set up for your company yet."` without a stored key, `503` without
+  `WHATSAPP_ENCRYPTION_KEY`, `409` when the stored key cannot be decrypted.
+* With `FAIGEN_COMPANY_ID` set, another company's `keyword` is refused:
+  `400 {"detail": "The keyword filter is not available for your company."}` on the inbox list
+  and on bulk preview / execute.
+
+### Environment variables
+
+| Variable | Default | |
+|---|---|---|
+| `FAIGEN_API_KEY` | empty | Global key of the faigen service (header `x-api-key`). Empty: `/inbox/keywords/` answers 503. Not a company's provider key. |
+| `FAIGEN_API_BASE_URL` | `https://myagent.faigen.in` | Base URL of the faigen service. |
+| `FAIGEN_COMPANY_ID` | empty | UUID of the ONE company that owns the faigen account. Set: only that company gets options and may use `keyword`. Empty: every company may use the key, which is only safe while the LMS has a single company. |
+| `KEYWORD_IDS_CACHE_SECONDS` | `45` | How long a keyword's conversation ids are cached. `0` turns it off. |
+| `KEYWORD_CATALOG_CACHE_SECONDS` | `300` | How long a company's keyword options are cached. `0` turns it off. |
+
+Never put a key in code, tests or logs.
 
 ## Single actions
 
@@ -123,7 +171,7 @@ browser loaded):
 ```json
 {"action": "reject", "select_all_matching": true,
  "filters": {"search": "price", "date_from": "2026-11-01", "date_to": "2026-11-30",
-             "possible_duplicate": false},
+             "possible_duplicate": false, "keyword": "nri"},
  "excluded_ids": ["…"]}
 ```
 `select_all_matching` **always** means `PENDING` chats. Send `ids` or

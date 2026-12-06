@@ -14,6 +14,7 @@ from .views.company_whatsapp import WhatsappConnectionView, WhatsappSyncLogsView
 from .views.inbox import (
     InboxApproveView,
     InboxDetailView,
+    InboxKeywordsView,
     InboxListView,
     InboxMergeView,
     InboxRejectView,
@@ -35,9 +36,14 @@ urlpatterns = [
         WhatsappFirstImportConfirmView.as_view(),
         name="whatsapp-first-import-confirm",
     ),
-    # Inbox (Part 3). bulk/... and summary/ BEFORE <uuid:chat_id>/ routes.
+    # Inbox (Part 3). bulk/..., keywords/ and summary/ BEFORE <uuid:chat_id>/ routes.
     path("inbox/", InboxListView.as_view(), name="whatsapp-inbox"),
     path("inbox/summary/", InboxSummaryView.as_view(), name="whatsapp-inbox-summary"),
+    path(
+        "inbox/keywords/",
+        InboxKeywordsView.as_view(),
+        name="whatsapp-inbox-keywords",
+    ),
     path(
         "inbox/bulk/preview/",
         InboxBulkPreviewView.as_view(),

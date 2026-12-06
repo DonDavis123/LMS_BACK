@@ -2,5 +2,6 @@ name: caply test
 values:
   - key: base_url
     value: ''
+    disabled: true
   - key: api_key
     secret: true

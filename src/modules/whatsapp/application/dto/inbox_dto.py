@@ -22,6 +22,12 @@ class InboxFilters:
     date_from: date | None = None
     date_to: date | None = None
     possible_duplicate: bool = False
+    # The keyword the user picked. It is resolved to ``conversation_ids`` before
+    # the repository runs (see KeywordFilterResolver).
+    keyword: str = ""
+    # None = no keyword filter. () = the keyword matched nothing, so the list is
+    # empty. Never read from a request: only the resolver sets it.
+    conversation_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

@@ -33,6 +33,9 @@ from src.modules.shared.infrastructure.transactions.django_transaction_manager i
 from src.modules.users.infrastructure.persistence.user_repository import (
     DjangoUserRepository,
 )
+from src.modules.whatsapp.application.services.keyword_filter import (
+    KeywordFilterResolver,
+)
 from src.modules.whatsapp.application.services.owner_assigner import OwnerAssigner
 from src.modules.whatsapp.infrastructure.notifications.new_leads_notifier import (
     SuperadminNewLeadsNotifier,
@@ -84,8 +87,18 @@ from src.modules.whatsapp.infrastructure.persistence.django_connection_repositor
 from src.modules.whatsapp.infrastructure.persistence.django_record_name_lookup import (
     DjangoRecordNameLookup,
 )
+from src.modules.whatsapp.infrastructure.provider.company_keyword_gate import (
+    CompanyKeywordGate,
+)
+from src.modules.whatsapp.infrastructure.provider.faigen_keyword_catalog import (
+    FaigenKeywordCatalog,
+)
 from src.modules.whatsapp.infrastructure.provider.http_provider_client import (
     HttpProviderClient,
+)
+from src.modules.whatsapp.infrastructure.provider.keyword_cache import (
+    CachedConversationKeywordLookup,
+    CachedKeywordCatalog,
 )
 from src.modules.whatsapp.infrastructure.security.fernet_key_cipher import (
     FernetApiKeyCipher,
@@ -224,6 +237,31 @@ def _row_builder(ctx: TenantContext) -> InboxRowBuilder:
 
 def get_list_inbox_use_case(ctx: TenantContext) -> ListInboxUseCase:
     return ListInboxUseCase(_chat_repository(ctx), _row_builder(ctx))
+
+
+def get_keyword_filter_resolver(ctx: TenantContext) -> CompanyKeywordGate:
+    """Resolves the inbox "keyword" filter for ONE company.
+
+    The gate refuses a company that may not use the faigen key (400), then the
+    resolver asks the company's own leads provider, through a short cache so the
+    list and the bulk calls see the same ids.
+    """
+    lookup = CachedConversationKeywordLookup(
+        HttpProviderClient(),
+        ctx.company_id,
+        ttl=django_settings.KEYWORD_IDS_CACHE_SECONDS,
+    )
+    resolver = KeywordFilterResolver(
+        _connection_repository(ctx.company_id), FernetApiKeyCipher, lookup
+    )
+    return CompanyKeywordGate(resolver, ctx.company_id)
+
+
+def get_keyword_catalog() -> CachedKeywordCatalog:
+    """The inbox keyword chips (faigen, one global key), cached per company."""
+    return CachedKeywordCatalog(
+        FaigenKeywordCatalog(), ttl=django_settings.KEYWORD_CATALOG_CACHE_SECONDS
+    )
 
 
 def get_inbox_summary_use_case(ctx: TenantContext) -> InboxSummaryUseCase:

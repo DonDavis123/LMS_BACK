@@ -204,6 +204,26 @@ WHATSAPP_CRON_SECRET = os.getenv("WHATSAPP_CRON_SECRET", "")
 # Most chats one bulk approve / reject may process (the request is synchronous).
 WHATSAPP_BULK_MAX_ACTION = int(os.getenv("WHATSAPP_BULK_MAX_ACTION", "500"))
 
+# --- WhatsApp inbox keyword filter ------------------------------------------
+# The chips the inbox offers come from the faigen service. It has ONE global
+# key, separate from every company's stored provider key.
+# Base URL of the faigen service.
+FAIGEN_API_BASE_URL = os.getenv(
+    "FAIGEN_API_BASE_URL", "https://myagent.faigen.in"
+).strip()
+# Sent as the x-api-key header. Empty = the keyword filter answers 503.
+FAIGEN_API_KEY = os.getenv("FAIGEN_API_KEY", "").strip()
+# UUID of the ONE company that owns the faigen account. When set, only that
+# company gets keyword options (others get an empty list) and any other
+# company's "keyword" filter is refused with 400. Empty = every company may use
+# the key, which is only safe while the LMS has a single company.
+FAIGEN_COMPANY_ID = os.getenv("FAIGEN_COMPANY_ID", "").strip()
+# Seconds the conversation ids behind one keyword are cached per company, so the
+# list, bulk preview and bulk execute see the same ids. 0 = no caching.
+KEYWORD_IDS_CACHE_SECONDS = int(os.getenv("KEYWORD_IDS_CACHE_SECONDS", "45"))
+# Seconds a company's keyword options (the chips) are cached. 0 = no caching.
+KEYWORD_CATALOG_CACHE_SECONDS = int(os.getenv("KEYWORD_CATALOG_CACHE_SECONDS", "300"))
+
 
 # -------------------------------------------------------------------
 # Middleware
